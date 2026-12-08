@@ -61,6 +61,13 @@ class BoxFinder:
             boxes += self._ask(frame_rgb[:, : w // 2 + h // 4], self.box_prompt, self.box_threshold)
             boxes += self._ask(frame_rgb[:, w // 2 - h // 4:], self.box_prompt, self.box_threshold, (w // 2 - h // 4, 0))
         trays = sorted(self._ask(frame_rgb, self.tray_prompt, self.tray_threshold), key=lambda b: -b[4])[:1]
+        # 트레이 안에 붙어 있는 박스는 전체 화면에서 하나로 잡히기 쉬워, 트레이 부분만 잘라 다시 찾는다.
+        for t in trays:
+            pad = 0.1 * max(t[2] - t[0], t[3] - t[1])
+            x1, y1 = int(max(0, t[0] - pad)), int(max(0, t[1] - pad))
+            x2, y2 = int(min(w, t[2] + pad)), int(min(h, t[3] + pad))
+            boxes += [b for b in self._ask(frame_rgb[y1:y2, x1:x2], self.box_prompt, self.box_threshold - 0.1, (x1, y1))
+                      if (b[2] - b[0]) < 0.7 * (t[2] - t[0])]
 
         # 트레이·로봇 팔처럼 크거나 갈색이 아닌 것은 박스에서 뺀다.
         limit = 0.2 * min(h, w)
@@ -92,7 +99,8 @@ def _is_brown(frame_rgb, box):
     if len(patch) == 0:
         return False
     r, g, b = np.median(patch, axis=0)
-    return r > b + 15 and g > b
+    # 골판지는 조명에 따라 갈색~거의 흰색으로 찍힌다. 보라(로봇 팔)·회색/파랑(트레이)만 거른다.
+    return r > b + 5 and r >= g
 
 
 def pick_target(boxes, hand=None, previous=None):

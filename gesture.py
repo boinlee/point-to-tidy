@@ -1,5 +1,7 @@
 """손 모양 판정: 검지만 편 '가리키기'와 다섯 손가락을 편 '손바닥(정지)'."""
+import cv2
 import mediapipe as mp
+import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
 
 TIP = {"index": 8, "middle": 12, "ring": 16, "pinky": 20}
@@ -24,7 +26,11 @@ class HandReader:
 
     def read(self, frame_rgb, timestamp_ms):
         """손이 없으면 None. 있으면 pose('point'|'palm'|'none'), 손끝 좌표, 가리키는 방향을 돌려준다."""
-        image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame_rgb)
+        h, w = frame_rgb.shape[:2]
+        scale = 640 / max(h, w)
+        small = cv2.resize(frame_rgb, (int(w * scale), int(h * scale))) if scale < 1 else frame_rgb
+        # 좌표는 0~1 정규화 값이라, 줄인 영상으로 찾아도 원본 크기로 그대로 되돌릴 수 있다.
+        image = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(small))
         result = self.recognizer.recognize_for_video(image, int(timestamp_ms))
         if not result.hand_landmarks:
             return None

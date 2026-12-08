@@ -19,11 +19,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from gesture import HandReader
 from highlight import BoxFinder, Outliner, draw_glow, in_tray, pick_target
+from ui_config import COLORS, FONT, FONT_BANNER, FONT_SMALL, POSE_NAMES, STATE_NAMES, TEXT
 
 HERE = Path(__file__).parent
-FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
-COLORS = {"box": (200, 200, 200), "candidate": (80, 220, 255), "locked": (60, 255, 120), "stop": (60, 60, 255),
-          "tray": (255, 200, 120)}
 
 
 class Perception:
@@ -107,7 +105,7 @@ def draw_hud(frame_bgr, lines, banner=None, banner_color=(60, 255, 120), labels=
     img = Image.fromarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
     d = ImageDraw.Draw(img)
     s = min(2.2, max(1.0, img.width / 640))  # 폰 세로 영상(1080px)에서도 읽히게 글자를 키운다.
-    small, big = ImageFont.truetype(FONT, int(18 * s)), ImageFont.truetype(FONT, int(40 * s))
+    small, big = ImageFont.truetype(FONT, int(FONT_SMALL * s)), ImageFont.truetype(FONT, int(FONT_BANNER * s))
     y = 8 * s
     for text in lines:
         d.text((10 * s, y), text, font=small, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
@@ -139,6 +137,7 @@ def main():
     ap.add_argument("--box-prompt", default="a small cardboard box.", help="gdino: 치울 물체 설명(영어)")
     ap.add_argument("--tray-prompt", default="a gray plastic tray.", help="gdino: 담을 곳 설명(영어)")
     ap.add_argument("--caption", default="", help="화면 위쪽에 고정으로 띄울 설명")
+    ap.add_argument("--stride", type=int, default=3, help="영상 파일: 몇 프레임마다 인식할지 (클수록 빠름)")
     args = ap.parse_args()
 
     live = args.source.isdigit()
@@ -160,7 +159,7 @@ def main():
         threading.Thread(target=perception.loop, daemon=True).start()
     action = Action(args.on_start)
     writer = None
-    print("준비 완료. 가리키면서 \"이거 치워줘\"라고 말하세요. (q 종료 · r 초기화 · s 수동 시작)", flush=True)
+    print(TEXT["ready"], flush=True)
 
     state, locked, state_since = "idle", None, time.time()
     point_since, history, last_voice = None, [], None
@@ -180,7 +179,7 @@ def main():
             perception.submit(frame_rgb, frame_id, hand, locked)
             res = perception.result
         else:
-            res = perception.step(frame_rgb, frame_id, hand, locked) if frame_id % 3 == 0 else perception.result
+            res = perception.step(frame_rgb, frame_id, hand, locked) if frame_id % args.stride == 0 else perception.result
         candidate = res["candidate"]
         if res["frame_id"] != counted_id:  # 새 인식 결과가 나왔을 때만 센다.
             counted_id = res["frame_id"]
@@ -240,7 +239,7 @@ def main():
         rect = lambda b, c, t: cv2.rectangle(view, (int(b[0]), int(b[1])), (int(b[2]), int(b[3])), c, t, cv2.LINE_AA)
         for t in res["trays"]:
             rect(t, COLORS["tray"], lw * 2)
-            labels.append((f"트레이 · 담긴 박스 {n_in}개", (t[0], t[1]), COLORS["tray"]))
+            labels.append((TEXT["tray"].format(n=n_in), (t[0], t[1]), COLORS["tray"]))
         for b in res["outside"]:
             rect(b, COLORS["box"], lw)
         for b in res["inside"]:
@@ -252,7 +251,7 @@ def main():
         elif candidate is not None:
             view = draw_glow(view, res["contour"], COLORS["candidate"], 0.9 if args.auto_target else 0.6,
                              pulse_t=now if args.auto_target else None)
-            name = "가리킨 박스" if hand is not None and hand["pose"] == "point" else "다음 정리 대상"
+            name = TEXT["pointed"] if hand is not None and hand["pose"] == "point" else TEXT["next"]
             labels.append((name, (candidate[0], candidate[1]), COLORS["candidate"]))
         if hand is not None:
             for x, y in hand["points"]:
@@ -260,22 +259,23 @@ def main():
             tx, ty = map(int, hand["tip"])
             cv2.circle(view, (tx, ty), 7, COLORS["candidate"] if hand["pose"] == "point" else (200, 200, 200), 2)
 
-        pose_name = {"point": "가리키기", "palm": "손바닥(정지)", "none": "손"}.get(hand["pose"], "") if hand else "손 없음"
+        pose_name = POSE_NAMES.get(hand["pose"] if hand else None, "")
         lines = [args.caption] if args.caption else []
-        lines.append(f"남은 박스 {n_out}개 · 트레이 안 {n_in}개")
+        lines.append(TEXT["counts"].format(out=n_out, inside=n_in))
         if live or hand is not None:
-            lines.append(f"상태: {state} · 손: {pose_name} · 트리거: {args.trigger}")
+            lines.append(TEXT["status"].format(state=STATE_NAMES.get(state, state), pose=pose_name, trigger=args.trigger))
         if voice is not None:
-            lines.append(f"음성: {voice.last_text or '(대기 중)'}" if not voice.error else f"음성 오류: {voice.error}")
+            lines.append(TEXT["voice"].format(text=voice.last_text or TEXT["voice_wait"]) if not voice.error
+                         else TEXT["voice_error"].format(error=voice.error))
         if not live:
-            lines.append("녹화 영상에 인식 결과를 덧씌운 화면 (실시간 아님)")
+            lines.append(TEXT["recorded"])
         banner, color = None, COLORS["locked"]
         if state == "running":
-            banner = "치울 대상 고정 · 정리 시작" if action.command else "치울 대상 고정 · START"
+            banner = TEXT["banner_start_action"] if action.command else TEXT["banner_start"]
         elif state == "stopped":
-            banner, color = "정지", COLORS["stop"]
+            banner, color = TEXT["banner_stop"], COLORS["stop"]
         elif state == "done" or cleared:
-            banner = "정리 완료"
+            banner = TEXT["banner_done"]
         view = draw_hud(view, lines, banner, color, labels)
 
         if args.save:
@@ -283,7 +283,7 @@ def main():
                 writer = cv2.VideoWriter(args.save, cv2.VideoWriter_fourcc(*"mp4v"), fps, (view.shape[1], view.shape[0]))
             writer.write(view)
         if not args.no_window:
-            cv2.imshow("Point-to-Tidy", view)
+            cv2.imshow(TEXT["window"], view)
             key = cv2.waitKey(1) & 0xFF
             if key == ord("q"):
                 break
