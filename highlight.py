@@ -70,7 +70,7 @@ class BoxFinder:
                       if (b[2] - b[0]) < 0.7 * (t[2] - t[0])]
 
         # 트레이·로봇 팔처럼 크거나 갈색이 아닌 것은 박스에서 뺀다.
-        limit = 0.2 * min(h, w)
+        limit = 0.35 * min(h, w)
         boxes = [b for b in boxes if max(b[2] - b[0], b[3] - b[1]) < limit and _is_brown(frame_rgb, b)
                  and not any(iou(b, t) > 0.5 for t in trays)]
         return nms(boxes), trays
