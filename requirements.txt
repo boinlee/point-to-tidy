@@ -1,0 +1,13 @@
+# torch / torchaudio는 GPU에 맞는 빌드를 먼저 설치하세요 (예: CUDA 12.8 → --index-url https://download.pytorch.org/whl/cu128).
+torch
+torchaudio
+# Cohere Transcribe 2는 아직 transformers 정식 버전에 없어 main 브랜치가 필요합니다.
+transformers @ git+https://github.com/huggingface/transformers
+huggingface_hub
+mediapipe
+opencv-python
+pillow
+numpy
+librosa
+# --detector yolo를 쓸 때만 필요
+ultralytics
