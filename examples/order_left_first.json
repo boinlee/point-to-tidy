@@ -1,0 +1,25 @@
+{
+  "order": [
+    "box_left",
+    "box_right"
+  ],
+  "revision": 1,
+  "coordinate_frame": "execution_camera",
+  "destination": "tray",
+  "saved": true,
+  "robot_dispatched": false,
+  "actions": [
+    {
+      "step": 1,
+      "action": "pick_and_place",
+      "object_id": "box_left",
+      "destination_id": "tray"
+    },
+    {
+      "step": 2,
+      "action": "pick_and_place",
+      "object_id": "box_right",
+      "destination_id": "tray"
+    }
+  ]
+}

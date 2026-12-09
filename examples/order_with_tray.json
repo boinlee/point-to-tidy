@@ -1,0 +1,35 @@
+{
+  "order": [
+    "box_right",
+    "box_left"
+  ],
+  "revision": 7,
+  "coordinate_frame": "execution_camera",
+  "destination": "tray",
+  "saved": true,
+  "robot_dispatched": false,
+  "tray_lift": true,
+  "actions": [
+    {
+      "step": 1,
+      "action": "pick_and_place",
+      "object_id": "box_right",
+      "destination_id": "tray"
+    },
+    {
+      "step": 2,
+      "action": "pick_and_place",
+      "object_id": "box_left",
+      "destination_id": "tray"
+    },
+    {
+      "step": 3,
+      "action": "lift",
+      "object_id": "tray",
+      "after_steps": [
+        1,
+        2
+      ]
+    }
+  ]
+}

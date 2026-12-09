@@ -73,27 +73,7 @@ class BoxFinder:
         limit = 0.35 * min(h, w)
         boxes = [b for b in boxes if max(b[2] - b[0], b[3] - b[1]) < limit and _is_brown(frame_rgb, b)
                  and not any(iou(b, t) > 0.5 for t in trays)]
-        for t in trays:
-            boxes += self.boxes_in_tray(frame_rgb, t)
         return nms(boxes), trays
-
-    def boxes_in_tray(self, frame_rgb, tray):
-        """조명에 하얗게 찍힌 박스는 갈색 검사에 걸리므로, 트레이 안에서는 밝기로 따로 찾는다."""
-        h, w = frame_rgb.shape[:2]
-        tw, th = tray[2] - tray[0], tray[3] - tray[1]
-        x1, y1 = int(max(0, tray[0] - 0.1 * tw)), int(max(0, tray[1] - 0.1 * th))
-        x2, y2 = int(min(w, tray[2] + 0.1 * tw)), int(min(h, tray[3] + 0.1 * th))
-        floor = _luma(frame_rgb, tray[0] + tw * 0.3, tray[1] + th * 0.3, tray[2] - tw * 0.3, tray[3] - th * 0.3)
-        found = []
-        for b in self._ask(frame_rgb[y1:y2, x1:x2], "a square block.", 0.25, (x1, y1)):
-            bw, bh = b[2] - b[0], b[3] - b[1]
-            inside = (b[0] >= tray[0] - 0.05 * tw and b[2] <= tray[2] + 0.05 * tw
-                      and b[1] >= tray[1] - 0.05 * th and b[3] <= tray[3] + 0.05 * th)
-            sized = 0.15 * tw < bw < 0.6 * tw and 0.6 < bw / max(bh, 1) < 1.6
-            bright = floor is not None and (_luma(frame_rgb, *b[:4]) or 0) > floor + 30
-            if inside and sized and (bright or _is_brown(frame_rgb, b)):
-                found.append(b)
-        return found
 
     def __call__(self, frame_rgb):
         return self.detect(frame_rgb)[0]

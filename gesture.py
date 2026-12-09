@@ -2,6 +2,7 @@
 import cv2
 import mediapipe as mp
 import numpy as np
+from pathlib import Path
 from mediapipe.tasks.python import BaseOptions, vision
 
 TIP = {"index": 8, "middle": 12, "ring": 16, "pinky": 20}
@@ -16,18 +17,22 @@ def _extended(lm, finger, ratio=1.15):
 
 
 class HandReader:
-    def __init__(self, model_path):
+    def __init__(self, model_path, min_detection_confidence=0.5, max_image_size=640):
+        self.max_image_size = max_image_size
         options = vision.GestureRecognizerOptions(
-            base_options=BaseOptions(model_asset_path=str(model_path)),
+            # Buffer loading also works from Windows folders containing Korean.
+            base_options=BaseOptions(model_asset_buffer=Path(model_path).read_bytes()),
             running_mode=vision.RunningMode.VIDEO,
             num_hands=1,
+            min_hand_detection_confidence=min_detection_confidence,
+            min_hand_presence_confidence=min_detection_confidence,
         )
         self.recognizer = vision.GestureRecognizer.create_from_options(options)
 
     def read(self, frame_rgb, timestamp_ms):
         """손이 없으면 None. 있으면 pose('point'|'palm'|'none'), 손끝 좌표, 가리키는 방향을 돌려준다."""
         h, w = frame_rgb.shape[:2]
-        scale = 640 / max(h, w)
+        scale = self.max_image_size / max(h, w)
         small = cv2.resize(frame_rgb, (int(w * scale), int(h * scale))) if scale < 1 else frame_rgb
         # 좌표는 0~1 정규화 값이라, 줄인 영상으로 찾아도 원본 크기로 그대로 되돌릴 수 있다.
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(small))

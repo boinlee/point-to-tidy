@@ -141,7 +141,10 @@ def main():
     ap.add_argument("--tray-prompt", default="a gray plastic tray.", help="gdino: 담을 곳 설명(영어)")
     ap.add_argument("--caption", default="", help="화면 위쪽에 고정으로 띄울 설명")
     ap.add_argument("--stride", type=int, default=3, help="영상 파일: 몇 프레임마다 인식할지 (클수록 빠름)")
+    ap.add_argument("--web-output", default="", help="Local web telemetry directory")
     args = ap.parse_args()
+    from web_output import WebOutput
+    web = WebOutput(args.web_output)
 
     live = args.source.isdigit()
     cap = cv2.VideoCapture(int(args.source) if live else args.source)
@@ -178,6 +181,8 @@ def main():
     counts = collections.deque(maxlen=9)  # (밖, 안) 개수. 팔에 가려 순간적으로 흔들리는 값을 중앙값으로 누른다.
     cleared_since, counted_id = None, -1
     while True:
+        if web.stopped():
+            break
         ok, frame = cap.read()
         if not ok:
             break
@@ -313,6 +318,10 @@ def main():
         elif state == "done" or cleared:
             banner = TEXT["banner_done"]
         view = draw_hud(view, lines, banner, color, labels)
+        web.write(view, phase=state, pose=pose_name, outside=int(n_out), inside=int(n_in),
+                  transcript=voice.last_text if voice else '', voice_error=voice.error if voice else '',
+                  target_selected=locked is not None, destination_selected=place_tray is not None,
+                  robot_connected=bool(action.command), frame_id=int(frame_id))
 
         if args.save:
             if writer is None:

@@ -1,0 +1,56 @@
+{
+  "model": "Systran/faster-whisper-small",
+  "language": "ko",
+  "segments": [
+    {
+      "start": 0.0,
+      "end": 2.26,
+      "text": " 이거 여기다 담아줘",
+      "words": [
+        {
+          "start": 0.0,
+          "end": 0.84,
+          "word": " 이거",
+          "probability": 0.27885377407073975
+        },
+        {
+          "start": 0.84,
+          "end": 1.6,
+          "word": " 여기다",
+          "probability": 0.6295978128910065
+        },
+        {
+          "start": 1.6,
+          "end": 2.26,
+          "word": " 담아줘",
+          "probability": 0.9364927560091019
+        }
+      ]
+    },
+    {
+      "start": 2.26,
+      "end": 4.98,
+      "text": " 이거 여기다 담아줘",
+      "words": [
+        {
+          "start": 2.26,
+          "end": 3.28,
+          "word": " 이거",
+          "probability": 0.1855289191007614
+        },
+        {
+          "start": 3.28,
+          "end": 4.28,
+          "word": " 여기다",
+          "probability": 0.8008916676044464
+        },
+        {
+          "start": 4.28,
+          "end": 4.98,
+          "word": " 담아줘",
+          "probability": 0.9953217953443527
+        }
+      ]
+    }
+  ]
+}
