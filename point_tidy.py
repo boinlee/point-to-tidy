@@ -127,7 +127,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", default="0", help="웹캠 번호 또는 영상 파일 경로")
     ap.add_argument("--detector", choices=["gdino", "yolo"], default="gdino",
-                    help="gdino: 처음 보는 화면용(기본) · yolo: 로봇 정면 카메라용 기존 검출기")
+                    help="gdino: 처음 보는 화면용(기본) · yolo: 로봇 정면 카메라용 YOLO11n 검출기")
     ap.add_argument("--trigger", choices=["gesture+voice", "gesture", "voice"], default="gesture+voice")
     ap.add_argument("--hold", type=float, default=0.8, help="gesture 모드: 가리키기를 유지해야 하는 초")
     ap.add_argument("--pair-window", type=float, default=1.5, help="'이거' 시각과 가리키기 시각의 허용 차이(초)")

@@ -7,7 +7,7 @@
 |---|---|
 | 손 모양(가리키기 / 손바닥) | MediaPipe Gesture Recognizer (CPU) |
 | 음성 "이거 치워줘" + '이거'를 말한 시각 | [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano), 한국어, 단어 타임스탬프 |
-| 박스·트레이 찾기 | [Grounding DINO tiny](https://huggingface.co/IDEA-Research/grounding-dino-tiny) (기본) 또는 기존 YOLO11n 박스 검출기 |
+| 박스·트레이 찾기 | [Grounding DINO tiny](https://huggingface.co/IDEA-Research/grounding-dino-tiny) (기본) 또는 YOLO11n 박스 검출기(같은 환경 200장으로 학습) |
 | 박스 윤곽 | [BEN3](https://huggingface.co/PramaLLC/BEN3) 전경 분할 → 가장 큰 윤곽 → 빛나는 선 |
 
 대상 고정 규칙: 음성에서 '이거'를 말한 시각 ±1.5초 안에 손끝이 가리키던 박스를 고릅니다. 트레이 안에 이미 있는 박스는 후보에서 뺍니다.
@@ -57,7 +57,7 @@ python3 -m venv .venv
 ./setup.sh   # MediaPipe 손 모양 모델 다운로드
 ```
 
-개발한 노트북에서는 `.venv`가 이 폴더 전용입니다. torch는 `/home/lerobot/models/pick_box_only1_bbox_work/venv`와 `/opt/physical-labs/venv`의 것을 읽기만 합니다(`zz_reuse_bbox_work_venv.pth`). 새로 설치한 것(mediapipe, transformers main, torchaudio, librosa)은 이 `.venv`에만 있고, 기존 환경은 바꾸지 않았습니다.
+개발한 노트북에서는 `.venv`가 이 폴더 전용입니다. torch는 `/home/lerobot/models/pick_box_only1_bbox_work/venv`와 `/opt/physical-labs/venv`의 것을 읽기만 합니다(`zz_reuse_bbox_work_venv.pth`). 새로 설치한 것(mediapipe, transformers main, torchaudio, librosa)은 이 `.venv`에만 있고, 다른 환경은 바꾸지 않았습니다.
 
 - 마이크는 PortAudio가 없어 `arecord`(ALSA)로 받습니다. 장치가 다르면 `--mic hw:3,0`처럼 지정하세요 (`arecord -l`로 확인).
 - `third_party/ben3/ben3.py`는 BEN3 공식 코드 복사본입니다. 최신 transformers에서 가중치 이름이 바뀐 부분만 고쳤습니다(주석 `point_tidy_demo 수정`).

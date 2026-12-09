@@ -1,4 +1,4 @@
-"""박스 찾기(Grounding DINO 또는 기존 YOLO) + BEN3로 박스 윤곽 따기 + 빛나는 윤곽선 그리기."""
+"""박스 찾기(Grounding DINO 또는 YOLO11n) + BEN3로 박스 윤곽 따기 + 빛나는 윤곽선 그리기."""
 import math
 import sys
 from pathlib import Path
