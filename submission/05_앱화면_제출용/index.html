@@ -1,250 +1,362 @@
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Point-to-Tidy 앱</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <style>
-/* layout: sticky app bar with tabs; camera stage on the left, operator panels on the right; one column on phones */
+/* layout: left rail (brand, status, nav) + main column that swaps views; the rail turns into a top bar under 900px.
+   One committed dark "control console" look, the same in both host themes. Detection colors follow ui_config.py. */
 :root {
-  --bg: #F1F0F6;
-  --surface: #FFFFFF;
-  --surface2: #E9E7F2;
-  --line: #D8D5E6;
-  --fg: #16182B;
-  --muted: #5A5E78;
-  --accent: #5B3FD1;
-  --accent-fg: #FFFFFF;
-  --amber: #B97A08;
-  --ok: #1F7A4D;
-  --stop: #C3352B;
-  --f-body: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  color-scheme: dark;
+  --bg: #0A0C16;
+  --rail: #0D1020;
+  --surface: #121629;
+  --surface2: #181D36;
+  --raise: #1F2546;
+  --line: rgba(150, 160, 255, 0.11);
+  --line2: rgba(150, 160, 255, 0.22);
+  --fg: #ECEEF9;
+  --muted: #9097BA;
+  --faint: #626890;
+  --accent: #8C7BFF;
+  --accent2: #6E8BFF;
+  --accent-fg: #0A0C16;
+  --amber: #FFC857;
+  --ok: #5BE3A0;
+  --stop: #FF6B5E;
+  --f-body: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --f-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
-  --r: 14px;
-  /* camera stage: always a dark feed, same in both themes. colors follow ui_config.py */
-  --stage-bg: #14151F;
-  --stage-fg: #C9CCDE;
-  --table: #232634;
-  --table-line: #2C3040;
-  --det-box: #C8C8C8;
-  --det-cand: #FFDC50;
-  --det-lock: #78FF3C;
-  --det-stop: #FF3C3C;
-  --det-tray: #78C8FF;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0F1020; --surface: #181A2E; --surface2: #222540; --line: #2E314E;
-    --fg: #ECEAF6; --muted: #A3A6C2; --accent: #8E78F2; --accent-fg: #0F1020;
-    --amber: #F0B450; --ok: #4CC38A; --stop: #F06A5E; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0F1020; --surface: #181A2E; --surface2: #222540; --line: #2E314E;
-  --fg: #ECEAF6; --muted: #A3A6C2; --accent: #8E78F2; --accent-fg: #0F1020;
-  --amber: #F0B450; --ok: #4CC38A; --stop: #F06A5E; color-scheme: dark;
+  --r: 16px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --stage-bg: #0B0E1C;
+  --stage-fg: #AEB4D4;
+  --table: #141833;
+  --table-line: rgba(130, 140, 230, 0.06);
+  --det-box: #C9CCDA;
+  --det-cand: #FFD452;
+  --det-lock: #7CF06A;
+  --det-stop: #FF5A4E;
+  --det-tray: #7CCBFF;
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background: radial-gradient(1100px 620px at 78% -8%, rgba(140, 123, 255, 0.13), transparent 62%), radial-gradient(900px 520px at -10% 110%, rgba(110, 139, 255, 0.08), transparent 60%), var(--bg);
+  background-attachment: fixed;
+  color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
 h1, h2, h3, p { margin: 0; }
-h2 { font-size: 22px; font-weight: 900; letter-spacing: -0.3px; text-wrap: balance; }
+h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.4px; text-wrap: balance; }
+h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.2px; text-wrap: balance; }
 .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
-.wrap { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
-.appbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
-.bar-inner { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding-block: 10px; }
+/* ---- shell ---- */
+.shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+.rail {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 26px;
+  padding: 26px 16px 20px max(18px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgba(20, 24, 48, 0.9), rgba(13, 16, 32, 0.95));
+  border-right: 1px solid var(--line);
+}
+.rail-head { display: flex; flex-direction: column; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.logo { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); position: relative; flex: none; }
-.logo::after { content: ""; position: absolute; inset: 9px; border-radius: 3px; border: 2.5px solid var(--det-cand); box-shadow: 0 0 8px var(--det-cand); }
-.brand b { font-weight: 900; font-size: 18px; letter-spacing: -0.2px; display: block; line-height: 1.2; }
-.brand small { color: var(--muted); font-size: 12px; }
-.sub { font-size: 12px; font-weight: 700; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
-.tabs { display: flex; gap: 4px; margin-left: auto; background: var(--surface2); padding: 4px; border-radius: 12px; overflow-x: auto; max-width: 100%; }
-.tabs button { border: 0; background: none; padding: 7px 14px; border-radius: 9px; font: inherit; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap; }
-.tabs button[aria-selected="true"] { background: var(--surface); color: var(--fg); font-weight: 700; box-shadow: 0 1px 3px rgba(20, 20, 40, 0.15); }
-.state-pill { display: flex; align-items: center; gap: 8px; font-weight: 700; padding: 6px 14px; border-radius: 999px; background: var(--surface2); white-space: nowrap; }
-.state-pill i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
-.state-pill[data-state="listen"] i, .state-pill[data-state="locked"] i { background: var(--amber); animation: blink 1s infinite; }
-.state-pill[data-state="running"] i { background: var(--accent); animation: blink 0.7s infinite; }
-.state-pill[data-state="done"] i { background: var(--ok); }
-.state-pill[data-state="stopped"] i { background: var(--stop); }
-@keyframes blink { 50% { opacity: 0.3; } }
+.logo {
+  width: 40px; height: 40px; border-radius: 12px; flex: none; position: relative;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 8px 24px -8px rgba(140, 123, 255, 0.7);
+}
+.logo::after { content: ""; position: absolute; inset: 11px; border-radius: 4px; border: 2.5px solid var(--det-cand); box-shadow: 0 0 10px var(--det-cand); }
+.brand b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -0.2px; line-height: 1.25; }
+.brand small { display: block; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; color: var(--amber); border: 1px solid rgba(255, 200, 87, 0.35); background: rgba(255, 200, 87, 0.08); border-radius: 999px; padding: 1px 9px; margin-top: 4px; }
 
-main { padding-block: 20px 48px; }
-.view { display: flex; flex-direction: column; gap: 20px; }
+.state-pill {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line); font-weight: 600; white-space: nowrap;
+  transition: border-color 0.3s var(--ease), background 0.3s var(--ease);
+}
+.state-pill small { display: block; font-size: 11px; color: var(--faint); font-weight: 500; line-height: 1.2; }
+.state-pill span { display: block; line-height: 1.3; }
+.state-pill i { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; transition: background 0.3s var(--ease), box-shadow 0.3s var(--ease); }
+.state-pill[data-state="listen"] i, .state-pill[data-state="locked"] i { background: var(--amber); box-shadow: 0 0 0 4px rgba(255, 200, 87, 0.18); animation: pulse 1.1s infinite; }
+.state-pill[data-state="running"] i { background: var(--accent); box-shadow: 0 0 0 4px rgba(140, 123, 255, 0.2); animation: pulse 0.8s infinite; }
+.state-pill[data-state="done"] i { background: var(--ok); box-shadow: 0 0 0 4px rgba(91, 227, 160, 0.18); }
+.state-pill[data-state="stopped"] i { background: var(--stop); box-shadow: 0 0 0 4px rgba(255, 107, 94, 0.2); }
+.state-pill[data-state="stopped"] { border-color: rgba(255, 107, 94, 0.4); }
+.state-pill[data-state="done"] { border-color: rgba(91, 227, 160, 0.35); }
+@keyframes pulse { 50% { opacity: 0.35; } }
 
-.live-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
-@media (max-width: 980px) { .live-grid { grid-template-columns: minmax(0, 1fr); } }
-.stage-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.stage-card { background: var(--stage-bg); border-radius: var(--r); overflow: hidden; }
-.stage-top { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: space-between; color: var(--stage-fg); font-size: 12px; padding: 8px 14px; border-bottom: 1px solid var(--table-line); }
-.stage-top .rec::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--det-stop); margin-right: 6px; vertical-align: 1px; }
+.tabs { display: flex; flex-direction: column; gap: 4px; }
+.tabs button {
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
+  border: 0; background: none; padding: 10px 12px; border-radius: 10px;
+  font: inherit; font-size: 14.5px; font-weight: 500; color: var(--muted); cursor: pointer; text-align: left; white-space: nowrap;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+.tabs button:hover { background: rgba(150, 160, 255, 0.06); color: var(--fg); }
+.tabs button[aria-selected="true"] { background: rgba(140, 123, 255, 0.14); color: var(--fg); font-weight: 600; }
+.tabs button[aria-selected="true"]::before { content: ""; position: absolute; left: -16px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.tabs button[aria-selected="true"] svg { color: var(--accent); }
+
+.rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: rgba(18, 22, 41, 0.7); border: 1px solid var(--line); }
+.rail-foot p { font-size: 11px; letter-spacing: 0.08em; color: var(--faint); font-weight: 600; }
+.rail-foot li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.rail-foot li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.rail-foot ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+
+.main { min-width: 0; padding-block: 30px 56px; padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); }
+.view { display: flex; flex-direction: column; gap: 22px; max-width: 1360px; animation: viewIn 0.34s var(--ease) both; }
+@keyframes viewIn { from { transform: translateY(8px); } }
+.vh { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+.vh p { color: var(--muted); max-width: 68ch; margin-top: 4px; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; color: var(--accent); margin-bottom: 4px; }
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--rail); }
+  .rail {
+    position: sticky; top: env(safe-area-inset-top, 0px); height: auto; z-index: 20; overflow: visible; gap: 12px;
+    padding: 12px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+    border-right: 0; border-bottom: 1px solid var(--line); background: rgba(13, 16, 32, 0.94); backdrop-filter: blur(12px);
+  }
+  .rail-head { flex-direction: row; align-items: center; justify-content: space-between; }
+  .brand small, .rail-foot { display: none; }
+  .state-pill { padding: 7px 12px; }
+  .state-pill small { display: none; }
+  .tabs { flex-direction: row; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; }
+  .tabs button { width: auto; padding: 8px 12px; }
+  .tabs button[aria-selected="true"]::before { left: 12px; right: 12px; top: auto; bottom: 2px; width: auto; height: 2px; border-radius: 2px; }
+  .main { padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}
+
+/* ---- buttons ---- */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 14px; font-weight: 600;
+  border-radius: 11px; padding: 10px 16px; border: 1px solid var(--line2); background: var(--surface2); color: var(--fg); cursor: pointer;
+  transition: transform 0.12s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), opacity 0.2s;
+}
+.btn:hover:not(:disabled) { background: var(--raise); border-color: rgba(150, 160, 255, 0.35); }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #fff; box-shadow: 0 10px 26px -12px rgba(140, 123, 255, 0.9); }
+.btn.primary:hover:not(:disabled) { box-shadow: 0 12px 30px -10px rgba(140, 123, 255, 1); background: linear-gradient(135deg, #9A8BFF, #7C97FF); }
+.btn.danger { color: var(--stop); border-color: rgba(255, 107, 94, 0.35); background: rgba(255, 107, 94, 0.07); }
+.btn.danger:hover:not(:disabled) { background: rgba(255, 107, 94, 0.14); border-color: rgba(255, 107, 94, 0.6); }
+.btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.btn svg.i { width: 16px; height: 16px; }
+.hint { color: var(--muted); font-size: 13px; }
+
+/* ---- live view ---- */
+.live-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+@media (max-width: 1180px) { .live-grid { grid-template-columns: minmax(0, 1fr); } }
+.stage-card {
+  background: var(--stage-bg); border: 1px solid var(--line); border-radius: 20px; overflow: hidden;
+  box-shadow: 0 40px 90px -50px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+.stage-top { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: space-between; align-items: center; color: var(--stage-fg); font-size: 12px; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+.stage-top .live { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-mono); }
+.stage-top .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--det-stop); box-shadow: 0 0 0 3px rgba(255, 90, 78, 0.2); animation: pulse 1.6s infinite; }
+.stage-top .sim { color: var(--faint); }
 #stage { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
 #stage text { font-family: var(--f-body); }
 #stage .tline { stroke: var(--table-line); stroke-width: 1; }
-#stage .table { fill: var(--table); }
 #stage .box { cursor: pointer; outline: none; }
-#stage .box:focus-visible .candline { opacity: 1 !important; stroke: var(--det-cand); }
+#stage .box:focus-visible .candline { opacity: 1 !important; }
 #stage .glowline { fill: none; stroke-width: 6; transition: stroke 0.3s; }
-#stage .candline { fill: none; stroke: var(--det-cand); stroke-width: 3; stroke-dasharray: 10 7; }
-#stage .detrect { fill: none; stroke-width: 2; }
-#stage .detlabel { font-size: 14px; font-weight: 700; fill: #111218; }
-#stage .hudtx { fill: #EDEFF8; font-size: 16px; font-weight: 700; }
-#stage .fade { transition: opacity 0.25s; }
+#stage .candline { fill: none; stroke: var(--det-cand); stroke-width: 2.5; stroke-dasharray: 9 7; }
+#stage .detrect { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.25s; }
+#stage .detlabel { font-size: 13px; font-weight: 700; fill: #0A0C16; }
+#stage .hudtx { fill: #EEF0FA; font-size: 15px; font-weight: 600; }
+#stage .fade { transition: opacity 0.3s var(--ease); }
+.dock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-top: 1px solid var(--line); background: rgba(18, 22, 41, 0.6); }
+.dock .hint { margin-left: auto; padding: 0 6px; font-size: 12.5px; }
 
-.controls { display: flex; flex-wrap: wrap; gap: 10px; }
-.btn { font: inherit; font-weight: 700; border-radius: 10px; padding: 10px 16px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
-.btn:hover:not(:disabled) { border-color: var(--accent); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-.btn.danger { color: var(--stop); border-color: var(--stop); }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.hint { color: var(--muted); font-size: 13px; }
-
-.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.panel h3 { font-size: 12px; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
-.panel h3 .model { font-family: var(--f-mono); font-weight: 400; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inspector { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; min-width: 0; }
+.sec { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sec + .sec { border-top: 1px solid var(--line); }
+.sec h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 11.5px; letter-spacing: 0.09em; color: var(--muted); font-weight: 600; }
+.sec h3 .model { font-family: var(--f-mono); font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--surface2); color: var(--muted); font-weight: 500; }
-.chip.on { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
-.chip.on.done { background: var(--ok); color: var(--surface); }
-.chip.on.stopped { background: var(--stop); color: var(--surface); }
+.chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--faint); font-weight: 500; transition: all 0.25s var(--ease); }
+.chip.on { background: rgba(140, 123, 255, 0.18); border-color: rgba(140, 123, 255, 0.6); color: var(--fg); font-weight: 600; }
+.chip.on.listen, .chip.on.locked { background: rgba(255, 200, 87, 0.14); border-color: rgba(255, 200, 87, 0.55); }
+.chip.on.done { background: rgba(91, 227, 160, 0.14); border-color: rgba(91, 227, 160, 0.55); }
+.chip.on.stopped { background: rgba(255, 107, 94, 0.14); border-color: rgba(255, 107, 94, 0.6); }
 .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.kv b { font-size: 17px; }
-.kv .mono { color: var(--muted); font-size: 12px; }
+.kv b { font-size: 16px; font-weight: 600; }
+.kv .mono { color: var(--faint); font-size: 12px; }
 .counts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.count { background: var(--surface2); border-radius: 10px; padding: 8px 12px; }
-.count b { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; display: block; line-height: 1.15; }
+.count { background: var(--surface2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.count b { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; display: block; line-height: 1.15; letter-spacing: -0.5px; }
 .count span { font-size: 12px; color: var(--muted); }
+.count.in b { color: var(--ok); }
+.bump { animation: bump 0.45s var(--ease); }
+@keyframes bump { 30% { transform: scale(1.18); } }
 .words { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; align-items: center; }
-.words .empty { color: var(--muted); font-size: 13px; }
-.word { font-family: var(--f-mono); font-size: 11px; border: 1.5px solid var(--line); border-radius: 8px; padding: 2px 8px; color: var(--muted); }
-.word b { font-family: var(--f-body); font-size: 14px; color: var(--fg); margin-right: 6px; }
-.word.deixis { border-color: var(--amber); }
-.word.verb { border-color: var(--accent); }
-#wave { width: 100%; height: 36px; display: block; }
-.log { font-family: var(--f-mono); font-size: 12px; max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
-.log div { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
-.log time { color: var(--muted); }
+.words .empty { color: var(--faint); font-size: 13px; }
+.word { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line2); border-radius: 8px; padding: 3px 9px; color: var(--muted); animation: viewIn 0.3s var(--ease) both; }
+.word b { font-family: var(--f-body); font-size: 14px; color: var(--fg); margin-right: 6px; font-weight: 600; }
+.word.deixis { border-color: rgba(255, 200, 87, 0.6); background: rgba(255, 200, 87, 0.06); }
+.word.verb { border-color: rgba(140, 123, 255, 0.6); background: rgba(140, 123, 255, 0.07); }
+.word.place, .chip.place { border-color: rgba(124, 203, 255, 0.6); background: rgba(124, 203, 255, 0.06); }
+#wave { width: 100%; height: 40px; display: block; }
+.log { font-family: var(--f-mono); font-size: 12px; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; scrollbar-width: thin; }
+.log div { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; color: var(--muted); animation: viewIn 0.3s var(--ease) both; }
+.log div:first-child { color: var(--fg); }
+.log time { color: var(--faint); }
 .log .k-lock span { color: var(--amber); }
 .log .k-stop span { color: var(--stop); }
 .log .k-done span { color: var(--ok); }
 
-/* camera tab */
-.cam-head { display: flex; flex-direction: column; gap: 6px; }
-.lead { color: var(--muted); max-width: 70ch; }
-.cam-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 900px) { .cam-grid { grid-template-columns: minmax(0, 1fr); } }
-.howto { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.howto li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
-.howto .no { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-weight: 900; }
-.howto b { font-size: 16px; }
-.howto p { color: var(--muted); font-size: 14px; }
-kbd { font-family: var(--f-mono); font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--surface2); }
-.cam-off { height: 150px; background: var(--stage-bg); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--stage-fg); font-size: 13px; }
-.cam-off .lens { width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--table-line); box-shadow: inset 0 0 0 8px var(--table); }
+/* ---- cards used by other views ---- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card h3 { font-size: 12px; letter-spacing: 0.09em; color: var(--muted); font-weight: 600; }
+
+/* camera view */
+.cam-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1080px) { .cam-grid { grid-template-columns: minmax(0, 1fr); } }
+.howto { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.howto li { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; padding-bottom: 22px; }
+.howto li:not(:last-child)::after { content: ""; position: absolute; left: 19px; top: 44px; bottom: 4px; width: 2px; background: linear-gradient(var(--line2), transparent); }
+.howto .no { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-family: var(--f-mono); color: var(--accent); background: rgba(140, 123, 255, 0.12); border: 1px solid rgba(140, 123, 255, 0.35); }
+.howto b { font-size: 16px; font-weight: 600; display: block; margin-top: 7px; }
+.howto p { color: var(--muted); font-size: 14px; margin-top: 2px; }
+kbd { font-family: var(--f-mono); font-size: 12px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; background: var(--surface2); color: var(--fg); }
+.term { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #070914; }
+.term-bar { display: flex; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.term-bar i { width: 10px; height: 10px; border-radius: 50%; background: #2A2F52; }
+.term-bar i:first-child { background: #FF6B5E; } .term-bar i:nth-child(2) { background: #FFC857; } .term-bar i:nth-child(3) { background: #5BE3A0; }
+pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; color: #C9CEEA; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; background: transparent; }
+pre.cli::before { content: "$ "; color: var(--ok); }
 .vocab { display: flex; flex-direction: column; gap: 8px; }
 .vocab > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.vocab .hint { width: 52px; }
-.vocab .chip.word { font-family: var(--f-body); font-size: 13px; color: var(--fg); background: none; }
-.word.place, .chip.place { border-color: var(--det-tray); }
-.examples { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.ex { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; align-items: start; }
-@media (max-width: 860px) { .ex { grid-template-columns: minmax(0, 1fr); } }
-.ex-media video { width: 100%; display: block; border-radius: 10px; background: var(--stage-bg); }
-.ex-media.tall video { max-height: 560px; }
-.ex-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.ex-body h3 { font-size: 18px; }
-.meta { color: var(--muted); font-size: 12px; }
-.badge { align-self: flex-start; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
-.badge.live { background: var(--accent); color: var(--accent-fg); }
-.badge.rec { background: var(--surface2); color: var(--fg); }
-.tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-left: 2px solid var(--line); margin-left: 6px; }
+.vocab .hint { width: 56px; font-size: 12.5px; }
+.vocab .chip { font-family: var(--f-body); font-size: 13px; color: var(--fg); padding: 3px 11px; }
+.vocab .chip.verb { border-color: rgba(140, 123, 255, 0.6); background: rgba(140, 123, 255, 0.08); }
+.vocab .chip.deixis { border-color: rgba(255, 200, 87, 0.6); background: rgba(255, 200, 87, 0.07); }
+.examples { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.ex { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+@media (max-width: 980px) { .ex { grid-template-columns: minmax(0, 1fr); } }
+.ex-media video { width: 100%; display: block; border-radius: 14px; background: var(--stage-bg); }
+.ex-media.tall { display: flex; justify-content: center; background: var(--stage-bg); border-radius: 14px; }
+.ex-media.tall video { width: auto; max-width: 100%; max-height: 560px; }
+.ex-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 4px; }
+.ex-body h3 { font-size: 18px; font-weight: 600; }
+.meta { color: var(--faint); font-size: 12px; }
+.badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
+.badge.live { background: rgba(255, 90, 78, 0.12); color: #FF8A80; border: 1px solid rgba(255, 90, 78, 0.35); }
+.badge.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--det-stop); }
+.badge.rec { background: rgba(124, 203, 255, 0.1); color: var(--det-tray); border: 1px solid rgba(124, 203, 255, 0.3); }
+.tl { list-style: none; padding: 0; display: flex; flex-direction: column; border-left: 2px solid var(--line2); margin: 4px 0 0 7px; }
 .tl li { position: relative; }
-.tl li::before { content: ""; position: absolute; left: -7px; top: 14px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); }
-.tl li.hit::before { background: var(--ok); border-color: var(--ok); }
-.tl li.stop::before { background: var(--stop); border-color: var(--stop); }
-.tl button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; width: 100%; padding: 8px 10px 8px 16px; border-radius: 8px; }
+.tl li::before { content: ""; position: absolute; left: -8px; top: 15px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line2); }
+.tl li.hit::before { background: var(--ok); border-color: var(--ok); box-shadow: 0 0 10px rgba(91, 227, 160, 0.6); }
+.tl li.stop::before { background: var(--stop); border-color: var(--stop); box-shadow: 0 0 10px rgba(255, 107, 94, 0.6); }
+.tl button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; width: 100%; padding: 9px 12px 9px 20px; border-radius: 10px; transition: background 0.2s var(--ease); }
 .tl button:hover { background: var(--surface2); }
-.tl button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-.tl time { font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
-.tl li.hit span { font-weight: 700; }
+.tl button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tl time { font-family: var(--f-mono); font-size: 13px; color: var(--faint); }
+.tl li.hit span { font-weight: 600; color: var(--fg); }
+.tl span { color: var(--muted); font-size: 14px; }
 
-/* video tab */
-.videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
-.vcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.vcard video { width: 100%; max-height: 640px; background: var(--stage-bg); border-radius: 10px; display: block; }
+/* video view */
+.videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 18px; align-items: start; }
+.vcard video { width: 100%; max-height: 620px; background: var(--stage-bg); border-radius: 12px; display: block; }
+.vcard b { font-size: 16px; font-weight: 600; }
 .vcard p { color: var(--muted); font-size: 14px; }
-.notice { background: var(--surface2); border-radius: 10px; padding: 10px 14px; font-size: 14px; color: var(--fg); max-width: 70ch; }
+.notice { display: flex; gap: 10px; align-items: flex-start; background: rgba(124, 203, 255, 0.06); border: 1px solid rgba(124, 203, 255, 0.22); border-radius: 12px; padding: 12px 16px; font-size: 14px; color: var(--fg); max-width: 80ch; }
 
-/* system tab */
-.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 860px) { .flow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-@media (max-width: 480px) { .flow { grid-template-columns: minmax(0, 1fr); } }
-.step { background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--accent); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
-.step .n { font-size: 12px; font-weight: 700; color: var(--accent); }
-.step b { font-size: 17px; }
+/* system view */
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 980px) { .flow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 520px) { .flow { grid-template-columns: minmax(0, 1fr); } }
+.step { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.step::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+.step .n { font-family: var(--f-mono); font-size: 12px; color: var(--accent); }
+.step b { font-size: 16px; font-weight: 600; }
 .step p { font-size: 14px; color: var(--muted); }
 .tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14px; }
-th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: 0.04em; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11.5px; color: var(--muted); font-weight: 600; letter-spacing: 0.08em; }
 tr:last-child td { border-bottom: 0; }
-td.mono { font-size: 13px; }
-.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
-.two ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
-.two h3 { font-size: 15px; }
-a { color: var(--accent); }
+td.mono { font-size: 13px; color: #C9CEEA; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.two ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
+.two li::marker { color: var(--accent); }
 
-/* options tab */
-.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
-fieldset { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 14px 16px; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-legend { font-weight: 700; padding: 0 6px; }
-.radio { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; cursor: pointer; }
-.radio input { margin-top: 5px; }
+/* options view */
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; align-items: start; }
+fieldset { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 18px 20px; margin: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+legend { float: left; width: 100%; padding: 0; margin-bottom: 2px; font-size: 12px; letter-spacing: 0.09em; color: var(--muted); font-weight: 600; }
+.radio { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: start; cursor: pointer; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); transition: border-color 0.2s var(--ease), background 0.2s var(--ease); }
+.radio:hover { border-color: var(--line2); }
+.radio:has(input:checked) { border-color: rgba(140, 123, 255, 0.6); background: rgba(140, 123, 255, 0.08); }
+.radio input { margin-top: 5px; accent-color: var(--accent); }
+.radio span { font-weight: 600; }
 .radio small { grid-column: 2; color: var(--muted); font-size: 13px; }
-.field { display: flex; flex-direction: column; gap: 4px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
 .field label { display: flex; justify-content: space-between; font-weight: 500; }
+.field label .mono { color: var(--accent); }
 .field input[type="range"] { width: 100%; accent-color: var(--accent); }
 .check { display: flex; gap: 10px; align-items: center; cursor: pointer; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
-select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); }
-pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: var(--stage-bg); color: var(--stage-fg); border-radius: 10px; padding: 12px 14px; overflow-x: auto; white-space: pre; }
+select { font: inherit; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--surface2); color: var(--fg); }
 
-@media (prefers-reduced-motion: reduce) { .state-pill i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 </style>
 
-<header class="appbar">
-  <div class="wrap bar-inner">
-    <div class="brand">
-      <span class="logo" aria-hidden="true"></span>
-      <div><b>Point-to-Tidy</b><small>가리키고 “이거 여기다 담아줘” 하면 로봇이 담습니다</small></div>
-      <span class="sub">제출용</span>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-head">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <div><b>Point-to-Tidy</b><small>가리키고 말하면 로봇이 담습니다</small><span class="tag">제출용</span></div>
+      </div>
+      <div class="state-pill" id="statePill" data-state="idle" aria-live="polite"><i></i><div><small>현재 상태</small><span>대기</span></div></div>
     </div>
-    <nav class="tabs" role="tablist" aria-label="화면">
-      <button role="tab" id="tab-btn-live" data-tab="live" aria-selected="true">시연</button>
-      <button role="tab" id="tab-btn-camera" data-tab="camera" aria-selected="false">카메라로 지시하기</button>
-      <button role="tab" id="tab-btn-video" data-tab="video" aria-selected="false">결과 영상</button>
-      <button role="tab" id="tab-btn-system" data-tab="system" aria-selected="false">구성</button>
-      <button role="tab" id="tab-btn-options" data-tab="options" aria-selected="false">설정</button>
-    </nav>
-    <div class="state-pill" id="statePill" data-state="idle" aria-live="polite"><i></i><span>대기</span></div>
-  </div>
-</header>
 
-<main class="wrap">
-  <!-- 시연 -->
-  <section class="view" id="view-live" role="tabpanel" aria-labelledby="tab-btn-live">
-    <div class="live-grid">
-      <div class="stage-col">
+    <nav class="tabs" role="tablist" aria-label="화면">
+      <button role="tab" id="tab-btn-live" data-tab="live" aria-selected="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>시연</button>
+      <button role="tab" id="tab-btn-camera" data-tab="camera" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>카메라로 지시하기</button>
+      <button role="tab" id="tab-btn-video" data-tab="video" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>결과 영상</button>
+      <button role="tab" id="tab-btn-system" data-tab="system" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 11v1.5h11V11M12 12.5V14"/></svg>구성</button>
+      <button role="tab" id="tab-btn-options" data-tab="options" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>설정</button>
+    </nav>
+
+    <div class="rail-foot">
+      <p>모델</p>
+      <ul>
+        <li>Grounding DINO</li>
+        <li>BEN3</li>
+        <li>Cohere Transcribe 2</li>
+        <li>MediaPipe Hands</li>
+      </ul>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- 시연 -->
+    <section class="view" id="view-live" role="tabpanel" aria-labelledby="tab-btn-live">
+      <div class="vh">
+        <div><p class="eyebrow">LIVE SIMULATION</p><h1>가리키고 “이거 여기다 담아줘”</h1><p>박스를 누르거나 명령 보내기를 누르면, 손짓과 음성이 대상을 정하고 로봇 팔이 트레이에 담는 흐름이 재생됩니다.</p></div>
+      </div>
+      <div class="live-grid">
         <div class="stage-card">
           <div class="stage-top">
-            <span class="rec">카메라 0 · 1280×720</span>
-            <span>애니메이션 시뮬레이션 · 실제 카메라 입력 아님</span>
+            <span class="live">CAM 0 · 1280×720 · 30fps</span>
+            <span class="sim">애니메이션 시뮬레이션 · 실제 카메라 입력 아님</span>
           </div>
           <svg id="stage" viewBox="0 0 960 600" role="img" aria-label="작업대: 박스 3개, 회색 트레이, 로봇 팔">
             <defs>
@@ -253,23 +365,36 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
                 <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
               </filter>
               <filter id="fShadow" x="-30%" y="-30%" width="160%" height="170%">
-                <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.5"/>
+                <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000000" flood-opacity="0.55"/>
               </filter>
+              <radialGradient id="gTable" cx="45%" cy="40%" r="75%">
+                <stop offset="0" stop-color="#1B2042"/>
+                <stop offset="1" stop-color="#0B0E1D"/>
+              </radialGradient>
+              <linearGradient id="gTray" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#8E94AE"/>
+                <stop offset="1" stop-color="#5F657D"/>
+              </linearGradient>
+              <linearGradient id="gBox" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#D8AC78"/>
+                <stop offset="1" stop-color="#B8885A"/>
+              </linearGradient>
             </defs>
-            <rect class="table" x="0" y="0" width="960" height="600"/>
+            <rect x="0" y="0" width="960" height="600" fill="url(#gTable)"/>
             <g id="grid"></g>
 
             <g id="tray" filter="url(#fShadow)">
-              <rect x="630" y="150" width="290" height="300" rx="20" fill="#7A7F95"/>
-              <rect x="646" y="166" width="258" height="268" rx="12" fill="#5E6378"/>
-              <g stroke="#6A6F86" stroke-width="3">
-                <line x1="652" y1="234" x2="898" y2="234"/><line x1="652" y1="300" x2="898" y2="300"/><line x1="652" y1="366" x2="898" y2="366"/>
+              <rect x="630" y="150" width="290" height="300" rx="22" fill="url(#gTray)"/>
+              <rect x="646" y="166" width="258" height="268" rx="14" fill="#4C5268"/>
+              <rect x="646" y="166" width="258" height="268" rx="14" fill="none" stroke="#3B4055" stroke-width="3"/>
+              <g stroke="#565C74" stroke-width="2">
+                <line x1="656" y1="234" x2="894" y2="234"/><line x1="656" y1="300" x2="894" y2="300"/><line x1="656" y1="366" x2="894" y2="366"/>
               </g>
             </g>
             <g id="detTray">
-              <rect class="detrect" x="622" y="142" width="306" height="316" rx="4" style="stroke: var(--det-tray)"/>
-              <rect id="trayLabelBg" x="622" y="118" width="196" height="24" style="fill: var(--det-tray)"/>
-              <text id="trayLabel" class="detlabel" x="630" y="136">트레이 · 담긴 박스 0개</text>
+              <path class="detrect" d="M622 164V142H644M906 142H928V164M928 436V458H906M644 458H622V436" style="stroke: var(--det-tray)"/>
+              <rect id="trayLabelBg" x="622" y="114" width="196" height="24" rx="7" style="fill: var(--det-tray)"/>
+              <text id="trayLabel" class="detlabel" x="632" y="131">트레이 · 담긴 박스 0개</text>
             </g>
 
             <g id="boxLayer"></g>
@@ -279,291 +404,291 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
             <line id="ray" stroke-width="3" stroke-dasharray="12 9" stroke-linecap="round" style="stroke: var(--det-cand)" opacity="0"/>
 
             <g id="arm" filter="url(#fShadow)">
-              <line id="l1o" stroke="#111219" stroke-width="42" stroke-linecap="round"/>
-              <line id="l1" stroke="#C9CDDA" stroke-width="32" stroke-linecap="round"/>
-              <line id="l1s" stroke="#6E55E0" stroke-width="5" stroke-linecap="round"/>
-              <line id="l2o" stroke="#111219" stroke-width="34" stroke-linecap="round"/>
-              <line id="l2" stroke="#D8DBE6" stroke-width="24" stroke-linecap="round"/>
-              <circle id="elbow" r="21" fill="#9DA3B8" stroke="#111219" stroke-width="4"/>
-              <path id="gripO" fill="none" stroke="#111219" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
-              <path id="grip" fill="none" stroke="#E4E7EF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle id="wrist" r="14" fill="#7B8199" stroke="#111219" stroke-width="3"/>
-              <circle cx="480" cy="-6" r="56" fill="#3A3F55" stroke="#111219" stroke-width="4"/>
-              <circle cx="480" cy="-6" r="22" fill="#6E55E0"/>
+              <line id="l1o" stroke="#070910" stroke-width="42" stroke-linecap="round"/>
+              <line id="l1" stroke="#CDD2E2" stroke-width="32" stroke-linecap="round"/>
+              <line id="l1s" stroke="#8C7BFF" stroke-width="5" stroke-linecap="round"/>
+              <line id="l2o" stroke="#070910" stroke-width="34" stroke-linecap="round"/>
+              <line id="l2" stroke="#DCE0EC" stroke-width="24" stroke-linecap="round"/>
+              <circle id="elbow" r="21" fill="#8F96B2" stroke="#070910" stroke-width="4"/>
+              <path id="gripO" fill="none" stroke="#070910" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="grip" fill="none" stroke="#E6E9F2" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle id="wrist" r="14" fill="#737A98" stroke="#070910" stroke-width="3"/>
+              <circle cx="480" cy="-6" r="58" fill="#252A4A" stroke="#070910" stroke-width="4"/>
+              <circle cx="480" cy="-6" r="24" fill="#8C7BFF"/>
             </g>
 
             <g id="handPoint" opacity="0">
-              <rect x="-360" y="-44" width="190" height="92" rx="22" fill="#34406A"/>
-              <rect x="-200" y="-40" width="118" height="84" rx="32" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
-              <rect x="-120" y="12" width="46" height="20" rx="10" fill="#DCA77D" stroke="#B07A50" stroke-width="2"/>
-              <rect x="-124" y="29" width="42" height="18" rx="9" fill="#DCA77D" stroke="#B07A50" stroke-width="2"/>
-              <rect x="-166" y="-58" width="74" height="24" rx="12" fill="#E6B48C" stroke="#B07A50" stroke-width="2" transform="rotate(14 -129 -46)"/>
-              <rect x="-104" y="-15" width="104" height="28" rx="14" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
-              <ellipse cx="-13" cy="-1" rx="7" ry="6" fill="#F3D5BA"/>
+              <rect x="-360" y="-44" width="190" height="92" rx="24" fill="#3A4580"/>
+              <rect x="-200" y="-40" width="118" height="84" rx="34" fill="#E8B892" stroke="#B07A50" stroke-width="2"/>
+              <rect x="-120" y="12" width="46" height="20" rx="10" fill="#DDA982" stroke="#B07A50" stroke-width="2"/>
+              <rect x="-124" y="29" width="42" height="18" rx="9" fill="#DDA982" stroke="#B07A50" stroke-width="2"/>
+              <rect x="-166" y="-58" width="74" height="24" rx="12" fill="#E8B892" stroke="#B07A50" stroke-width="2" transform="rotate(14 -129 -46)"/>
+              <rect x="-104" y="-15" width="104" height="28" rx="14" fill="#E8B892" stroke="#B07A50" stroke-width="2"/>
+              <ellipse cx="-13" cy="-1" rx="7" ry="6" fill="#F5D8BE"/>
             </g>
 
             <g id="handPalm" transform="translate(480 440)" opacity="0">
               <g id="palmInner">
-                <circle r="132" fill="none" stroke-width="6" stroke-dasharray="14 10" style="stroke: var(--det-stop)"/>
-                <rect x="-60" y="70" width="120" height="120" rx="24" fill="#34406A"/>
-                <rect x="-62" y="-84" width="28" height="86" rx="14" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
-                <rect x="-31" y="-100" width="28" height="100" rx="14" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
-                <rect x="0" y="-96" width="28" height="96" rx="14" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
-                <rect x="31" y="-78" width="27" height="80" rx="13" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
-                <rect x="50" y="-4" width="26" height="72" rx="13" fill="#E6B48C" stroke="#B07A50" stroke-width="2" transform="rotate(-32 63 32)"/>
-                <rect x="-64" y="-30" width="128" height="114" rx="40" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
+                <circle r="134" fill="rgba(255,90,78,0.08)" stroke-width="5" stroke-dasharray="14 10" style="stroke: var(--det-stop)"/>
+                <rect x="-60" y="70" width="120" height="120" rx="26" fill="#3A4580"/>
+                <rect x="-62" y="-84" width="28" height="86" rx="14" fill="#E8B892" stroke="#B07A50" stroke-width="2"/>
+                <rect x="-31" y="-100" width="28" height="100" rx="14" fill="#E8B892" stroke="#B07A50" stroke-width="2"/>
+                <rect x="0" y="-96" width="28" height="96" rx="14" fill="#E8B892" stroke="#B07A50" stroke-width="2"/>
+                <rect x="31" y="-78" width="27" height="80" rx="13" fill="#E8B892" stroke="#B07A50" stroke-width="2"/>
+                <rect x="50" y="-4" width="26" height="72" rx="13" fill="#E8B892" stroke="#B07A50" stroke-width="2" transform="rotate(-32 63 32)"/>
+                <rect x="-64" y="-30" width="128" height="114" rx="40" fill="#E8B892" stroke="#B07A50" stroke-width="2"/>
               </g>
             </g>
 
-            <g id="bubble" class="fade" opacity="0">
+            <g id="bubble" class="fade" opacity="0" filter="url(#fShadow)">
               <path d="M632 566 L610 594 L668 566 Z" fill="#FFFFFF"/>
-              <rect x="596" y="496" width="348" height="72" rx="22" fill="#FFFFFF"/>
-              <circle cx="634" cy="532" r="18" fill="#5B3FD1"/>
+              <rect x="596" y="496" width="348" height="72" rx="24" fill="#FFFFFF"/>
+              <circle cx="634" cy="532" r="18" fill="#8C7BFF"/>
               <rect x="628" y="519" width="12" height="20" rx="6" fill="#FFFFFF"/>
               <path d="M623 532 a11 11 0 0 0 22 0 M634 543 v6" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
-              <text id="bubbleTx" x="664" y="542" font-size="27" font-weight="900" fill="#16182B"></text>
+              <text id="bubbleTx" x="664" y="542" font-size="26" font-weight="700" fill="#14172C"></text>
             </g>
 
             <g id="hud">
-              <rect id="hudBg" x="14" y="14" width="300" height="82" rx="10" fill="#0B0C14" opacity="0.74"/>
+              <rect id="hudBg" x="14" y="14" width="300" height="82" rx="12" fill="#06080F" opacity="0.72" stroke="rgba(150,160,255,0.25)"/>
               <text id="hud1" class="hudtx" x="28" y="42"></text>
               <text id="hud2" class="hudtx" x="28" y="66"></text>
-              <text id="hud3" class="hudtx" x="28" y="88" style="font-weight: 500; font-size: 14px; fill: #BFC3D6"></text>
+              <text id="hud3" class="hudtx" x="28" y="88" style="font-weight: 500; font-size: 13px; fill: #AEB4D4"></text>
             </g>
 
             <g id="banner" class="fade" opacity="0">
               <rect id="bannerBg" x="330" y="112" width="300" height="60" rx="30"/>
-              <text id="bannerTx" x="480" y="152" text-anchor="middle" font-size="28" font-weight="900" fill="#111218"></text>
+              <text id="bannerTx" x="480" y="152" text-anchor="middle" font-size="27" font-weight="700" fill="#0A0C16"></text>
             </g>
           </svg>
-        </div>
-
-        <div class="controls">
-          <button class="btn primary" id="btnCmd" type="button">▶ 명령 보내기</button>
-          <button class="btn" id="btnAll" type="button">모두 정리</button>
-          <button class="btn danger" id="btnStop" type="button">✋ 손바닥 · 정지</button>
-          <button class="btn" id="btnReset" type="button">처음으로</button>
-        </div>
-        <p class="hint">작업대의 박스를 직접 눌러도 그 박스를 가리키며 명령합니다. 트리거 방식과 속도는 설정 탭에서 바꿉니다.</p>
-      </div>
-
-      <aside class="side" aria-label="인식 상태">
-        <div class="panel">
-          <h3>진행 단계</h3>
-          <div class="chips" id="flowChips"></div>
-        </div>
-
-        <div class="panel">
-          <h3>음성 <span class="model">cohere-transcribe-2.0-nano · ko</span></h3>
-          <canvas id="wave" width="600" height="72" aria-hidden="true"></canvas>
-          <div class="kv"><span id="asrStatus">대기 중</span><span class="mono">3초 창 · 1초 간격</span></div>
-          <div class="words" id="words"><span class="empty">아직 받아쓴 말이 없습니다</span></div>
-        </div>
-
-        <div class="panel">
-          <h3>손 <span class="model">mediapipe gesture</span></h3>
-          <div class="kv"><b id="poseVal">손 없음</b><span class="mono" id="tipVal">손끝 –</span></div>
-        </div>
-
-        <div class="panel">
-          <h3>대상과 트레이 <span class="model">grounding-dino · BEN3</span></h3>
-          <div class="kv"><b id="targetVal">없음</b><span class="mono" id="targetScore"></span></div>
-          <div class="counts">
-            <div class="count"><b id="outCount">3</b><span>남은 박스</span></div>
-            <div class="count"><b id="inCount">0</b><span>트레이 안</span></div>
+          <div class="dock">
+            <button class="btn primary" id="btnCmd" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>명령 보내기</button>
+            <button class="btn" id="btnAll" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>모두 정리</button>
+            <button class="btn danger" id="btnStop" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M7 12V7.5a1.5 1.5 0 013 0V11M10 10.5V5.5a1.5 1.5 0 013 0v5M13 10.5V6.5a1.5 1.5 0 013 0V13a6 6 0 01-6 6h-.5a5 5 0 01-4.3-2.5L3.6 13.4a1.5 1.5 0 012.6-1.5L7 13"/></svg>손바닥 · 정지</button>
+            <button class="btn" id="btnReset" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 107.5-7.5 7.8 7.8 0 00-5.6 2.4L4.5 9"/><path d="M4.5 4.5V9H9"/></svg>처음으로</button>
+            <span class="hint">작업대의 박스를 직접 눌러도 됩니다</span>
           </div>
         </div>
 
-        <div class="panel">
-          <h3>기록</h3>
-          <div class="log" id="log" aria-live="polite"></div>
-        </div>
-      </aside>
-    </div>
-  </section>
-
-  <!-- 카메라로 지시하기 -->
-  <section class="view" id="view-camera" role="tabpanel" aria-labelledby="tab-btn-camera" hidden>
-    <div class="cam-head">
-      <h2>카메라 켜서 동작 지시하기</h2>
-      <p class="lead">카메라에 박스와 트레이가 함께 보이게 두고, 박스를 가리키며 말하면 됩니다. 인식은 이 컴퓨터에서 실행하는 프로그램이 맡고, 이 화면은 순서와 예시를 보여 줍니다.</p>
-    </div>
-
-    <div class="cam-grid">
-      <ol class="howto">
-        <li><span class="no">1</span><div><b>카메라 켜기</b><p>오른쪽 명령을 터미널에서 실행합니다. 모델을 불러오는 데 20초쯤 걸리고, “준비 완료”가 뜨면 시작합니다.</p></div></li>
-        <li><span class="no">2</span><div><b>박스와 트레이 보이게 두기</b><p>박스는 회색 상자, 트레이는 하늘색 상자로 잡힙니다.</p></div></li>
-        <li><span class="no">3</span><div><b>가리키며 “이거 (여기다) 담아줘”</b><p>‘이거’를 말할 때 박스를, ‘여기다’를 말할 때 트레이를 가리킵니다. 말과 손짓이 ±1.5초 안에 맞으면 대상이 고정되고 윤곽이 빛납니다.</p></div></li>
-        <li><span class="no">4</span><div><b>멈추려면 손바닥</b><p>손바닥을 펴면 “정지”. 인식이 잘 안 되면 <kbd>s</kbd>로 수동 시작, <kbd>r</kbd>로 초기화, <kbd>q</kbd>로 끝냅니다.</p></div></li>
-      </ol>
-
-      <div class="panel launch">
-        <h3>카메라 켜기</h3>
-        <div class="cam-off" aria-hidden="true">
-          <span class="lens"></span>
-          <span>카메라 화면은 실행한 프로그램 창에 뜹니다</span>
-        </div>
-        <pre class="cli" id="camCli">.venv/bin/python point_tidy.py --source 0 --save live_trigger.mp4</pre>
-        <div><button class="btn primary" type="button" id="btnCamCopy">실행 명령 복사</button> <span class="hint" id="camCopyMsg"></span></div>
-        <h3>알아듣는 말</h3>
-        <div class="vocab">
-          <div><span class="hint">명령</span><span class="chip word verb">담아</span><span class="chip word verb">넣어</span><span class="chip word verb">치워</span></div>
-          <div><span class="hint">대상</span><span class="chip word deixis">이거</span><span class="chip word deixis">이것</span><span class="chip word deixis">요거</span><span class="chip word deixis">저거</span></div>
-          <div><span class="hint">담을 곳</span><span class="chip word place">여기</span><span class="chip word place">저기</span><span class="chip word place">거기</span></div>
-        </div>
+        <aside class="inspector" aria-label="인식 상태">
+          <div class="sec">
+            <h3>진행 단계</h3>
+            <div class="chips" id="flowChips"></div>
+          </div>
+          <div class="sec">
+            <h3>음성 <span class="model">cohere-transcribe-2.0-nano · ko</span></h3>
+            <canvas id="wave" width="640" height="80" aria-hidden="true"></canvas>
+            <div class="kv"><span id="asrStatus">대기 중</span><span class="mono">3초 창 · 1초 간격</span></div>
+            <div class="words" id="words"><span class="empty">아직 받아쓴 말이 없습니다</span></div>
+          </div>
+          <div class="sec">
+            <h3>손 <span class="model">mediapipe gesture</span></h3>
+            <div class="kv"><b id="poseVal">손 없음</b><span class="mono" id="tipVal">손끝 –</span></div>
+          </div>
+          <div class="sec">
+            <h3>대상과 트레이 <span class="model">grounding-dino · BEN3</span></h3>
+            <div class="kv"><b id="targetVal">없음</b><span class="mono" id="targetScore"></span></div>
+            <div class="counts">
+              <div class="count"><b id="outCount">3</b><span>남은 박스</span></div>
+              <div class="count in"><b id="inCount">0</b><span>트레이 안</span></div>
+            </div>
+          </div>
+          <div class="sec">
+            <h3>기록</h3>
+            <div class="log" id="log" aria-live="polite"></div>
+          </div>
+        </aside>
       </div>
-    </div>
+    </section>
 
-    <h2>예시 자료</h2>
-    <div class="examples">
-      <article class="ex">
-        <div class="ex-media"><video id="exLive" controls muted playsinline preload="metadata">
-          <source src="media/webcam_live.mp4" type="video/mp4">
-          <source src="../03_결과데모_제출용/결과데모_웹캠실시간_손짓음성트리거.mp4" type="video/mp4">
-        </video></div>
-        <div class="ex-body">
-          <span class="badge live">실시간 웹캠</span>
-          <h3>웹캠 앞에서 “이거 담아줘”</h3>
-          <p class="meta mono">640×480 · 22초 · 소리 없음 (받아쓴 말은 화면 위쪽 “음성:” 줄)</p>
-          <ol class="tl" data-video="exLive">
-            <li><button type="button" data-t="2"><time>0:02</time><span>“이거 담아줘” · 그 순간 가리킨 박스가 없어 무시</span></button></li>
-            <li><button type="button" data-t="6"><time>0:06</time><span>“이거 담아도” · 다시 무시</span></button></li>
-            <li><button type="button" data-t="9"><time>0:09</time><span>트레이 옆 박스를 가리킴 · 노란 윤곽</span></button></li>
-            <li class="hit"><button type="button" data-t="13"><time>0:13</time><span>“이거 담아줘” + 가리키기 → 대상 고정</span></button></li>
-            <li class="stop"><button type="button" data-t="20"><time>0:20</time><span>손바닥 → 정지</span></button></li>
+    <!-- 카메라로 지시하기 -->
+    <section class="view" id="view-camera" role="tabpanel" aria-labelledby="tab-btn-camera" hidden>
+      <div class="vh">
+        <div><p class="eyebrow">CAMERA</p><h1>카메라 켜서 동작 지시하기</h1><p>카메라에 박스와 트레이가 함께 보이게 두고, 박스를 가리키며 말하면 됩니다. 인식은 이 컴퓨터에서 실행하는 프로그램이 맡습니다.</p></div>
+      </div>
+
+      <div class="cam-grid">
+        <div class="card">
+          <h3>순서</h3>
+          <ol class="howto">
+            <li><span class="no">1</span><div><b>카메라 켜기</b><p>오른쪽 명령을 터미널에서 실행합니다. 모델을 불러오는 데 20초쯤 걸리고, “준비 완료”가 뜨면 시작합니다.</p></div></li>
+            <li><span class="no">2</span><div><b>박스와 트레이 보이게 두기</b><p>박스는 회색 상자, 트레이는 하늘색 상자로 잡힙니다.</p></div></li>
+            <li><span class="no">3</span><div><b>가리키며 “이거 (여기다) 담아줘”</b><p>‘이거’를 말할 때 박스를, ‘여기다’를 말할 때 트레이를 가리킵니다. 말과 손짓이 ±1.5초 안에 맞으면 대상이 고정되고 윤곽이 빛납니다.</p></div></li>
+            <li><span class="no">4</span><div><b>멈추려면 손바닥</b><p>손바닥을 펴면 “정지”. 인식이 잘 안 되면 <kbd>s</kbd> 수동 시작, <kbd>r</kbd> 초기화, <kbd>q</kbd> 종료.</p></div></li>
           </ol>
         </div>
-      </article>
 
-      <article class="ex">
-        <div class="ex-media tall"><video id="exPhone" controls playsinline preload="metadata">
-          <source src="media/pointing_example.mp4" type="video/mp4">
-          <source src="../03_결과데모_제출용/결과데모_휴대폰_이거여기다담아줘.mp4" type="video/mp4">
-        </video></div>
-        <div class="ex-body">
-          <span class="badge rec">녹화 영상에 인식</span>
-          <h3>위에서 찍은 휴대폰 영상 “이거 여기다 담아줘”</h3>
-          <p class="meta mono">1080×1920 · 5.5초 + 마지막 장면 2.5초 정지 · 소리 있음</p>
-          <ol class="tl" data-video="exPhone">
-            <li><button type="button" data-t="0.4"><time>0:00</time><span>첫 번째 “이거 여기다 담아줘” · 손가락만 보여 손 인식이 안 돼 무시</span></button></li>
-            <li><button type="button" data-t="3.3"><time>0:03.4</time><span>‘이거’ · 트레이 오른쪽 위 박스를 가리킴</span></button></li>
-            <li><button type="button" data-t="3.9"><time>0:03.8</time><span>‘여기다’ · 트레이를 가리킴 → 담을 곳</span></button></li>
-            <li class="hit"><button type="button" data-t="5.1"><time>0:05.0</time><span>대상 고정 · 트레이에 “여기 · 담을 곳” 표시</span></button></li>
-          </ol>
-          <p class="hint">영상 파일의 소리를 받아써서 실시간과 같은 규칙으로 판단했습니다. 박스 수는 끝부분에서 3개로 잘못 세는 프레임이 있습니다.</p>
+        <div class="card launch">
+          <h3>카메라 켜기</h3>
+          <div class="term">
+            <div class="term-bar"><i></i><i></i><i></i></div>
+            <pre class="cli" id="camCli">.venv/bin/python point_tidy.py --source 0 --save live_trigger.mp4</pre>
+          </div>
+          <div><button class="btn primary" type="button" id="btnCamCopy"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></svg>실행 명령 복사</button> <span class="hint" id="camCopyMsg"></span></div>
+          <p class="hint">카메라 화면은 실행한 프로그램 창에 뜹니다.</p>
+          <h3>알아듣는 말</h3>
+          <div class="vocab">
+            <div><span class="hint">명령</span><span class="chip verb">담아</span><span class="chip verb">넣어</span><span class="chip verb">치워</span></div>
+            <div><span class="hint">대상</span><span class="chip deixis">이거</span><span class="chip deixis">이것</span><span class="chip deixis">요거</span><span class="chip deixis">저거</span></div>
+            <div><span class="hint">담을 곳</span><span class="chip place">여기</span><span class="chip place">저기</span><span class="chip place">거기</span></div>
+          </div>
         </div>
-      </article>
-    </div>
-  </section>
+      </div>
 
-  <!-- 결과 영상 -->
-  <section class="view" id="view-video" role="tabpanel" aria-labelledby="tab-btn-video" hidden>
-    <h2>결과 영상</h2>
-    <p class="notice">로봇이 박스를 담는 녹화 영상(로봇 제어 연결 전)에 프로그램의 인식 결과를 덧씌운 화면입니다. 손짓과 음성으로 지시하는 예시는 “카메라로 지시하기” 탭에 있습니다.</p>
-    <div class="videos">
-      <div class="vcard">
-        <b>① 로봇 정리 영상 · 49초</b>
-        <video id="vid1" controls muted playsinline preload="metadata">
-          <source src="media/robot_tidy.mp4" type="video/mp4">
-          <source src="../03_결과데모_제출용/결과데모_로봇정리영상_인식오버레이.mp4" type="video/mp4">
-        </video>
-        <p>박스 검출, 다음 정리 대상의 빛나는 윤곽, 트레이 안 개수와 “정리 완료” 배너. 휴대폰 세로 영상(1080×1920)을 4프레임마다 인식했습니다.</p>
-      </div>
-      <div class="vcard">
-        <b>② 로봇 정면 카메라 · 30초</b>
-        <video id="vid2" controls muted playsinline preload="metadata">
-          <source src="media/robot_front.mp4" type="video/mp4">
-          <source src="../03_결과데모_제출용/결과데모_로봇정면카메라_인식오버레이.mp4" type="video/mp4">
-        </video>
-        <p>LeKiwi 정면 카메라(640×480) 900프레임을 3프레임마다 인식했습니다. 트레이는 “a purple storage bin.”으로 찾았습니다.</p>
-      </div>
-    </div>
-  </section>
+      <div class="vh"><div><p class="eyebrow">EXAMPLES</p><h2>예시 자료 · 시각을 누르면 그 장면으로 이동합니다</h2></div></div>
+      <div class="examples">
+        <article class="ex">
+          <div class="ex-media"><video id="exLive" controls muted playsinline preload="metadata">
+            <source src="media/webcam_live.mp4" type="video/mp4">
+            <source src="../03_결과데모_제출용/결과데모_웹캠실시간_손짓음성트리거.mp4" type="video/mp4">
+          </video></div>
+          <div class="ex-body">
+            <span class="badge live">실시간 웹캠</span>
+            <h3>웹캠 앞에서 “이거 담아줘”</h3>
+            <p class="meta mono">640×480 · 22초 · 소리 없음 (받아쓴 말은 화면 위쪽 “음성:” 줄)</p>
+            <ol class="tl" data-video="exLive">
+              <li><button type="button" data-t="2"><time>0:02</time><span>“이거 담아줘” · 그 순간 가리킨 박스가 없어 무시</span></button></li>
+              <li><button type="button" data-t="6"><time>0:06</time><span>“이거 담아도” · 다시 무시</span></button></li>
+              <li><button type="button" data-t="9"><time>0:09</time><span>트레이 옆 박스를 가리킴 · 노란 윤곽</span></button></li>
+              <li class="hit"><button type="button" data-t="13"><time>0:13</time><span>“이거 담아줘” + 가리키기 → 대상 고정</span></button></li>
+              <li class="stop"><button type="button" data-t="20"><time>0:20</time><span>손바닥 → 정지</span></button></li>
+            </ol>
+          </div>
+        </article>
 
-  <!-- 구성 -->
-  <section class="view" id="view-system" role="tabpanel" aria-labelledby="tab-btn-system" hidden>
-    <h2>어떻게 동작하나요</h2>
-    <div class="flow">
-      <div class="step"><span class="n">1 입력</span><b>웹캠 · 마이크</b><p>또는 녹화 영상 파일</p></div>
-      <div class="step"><span class="n">2 인식</span><b>손 · 음성 · 박스</b><p>가리키기/손바닥, “이거 여기다 담아줘”와 단어별 시각, 박스·트레이 위치, 박스 윤곽</p></div>
-      <div class="step"><span class="n">3 판단</span><b>대상 고정</b><p>‘이거’를 말한 시각 ±1.5초 안에 손끝이 가리킨 박스를 고정하고, ‘여기’ 때 가리킨 트레이를 담을 곳으로 표시합니다. 손바닥이면 멈춥니다.</p></div>
-      <div class="step"><span class="n">4 출력</span><b>윤곽 · 실행</b><p>빛나는 윤곽, 정리 동작 실행(--on-start), 트레이 안 개수와 “정리 완료”</p></div>
-    </div>
-    <div class="tablewrap">
-      <table>
-        <tr><th style="width: 18%">역할</th><th style="width: 40%">모델</th><th>하는 일</th></tr>
-        <tr><td>손 모양</td><td class="mono">MediaPipe Gesture Recognizer</td><td>가리키기·손바닥 판별, 손끝 위치와 방향</td></tr>
-        <tr><td>음성</td><td class="mono">CohereLabs/cohere-transcribe-2.0-nano</td><td>한국어 받아쓰기와 단어별 시각. “담아/치워” + “이거” + “여기”를 찾습니다. 영상 파일은 그 소리를 받아씁니다</td></tr>
-        <tr><td>박스·트레이</td><td class="mono">IDEA-Research/grounding-dino-tiny</td><td>“a small cardboard box.”, 트레이 문구로 위치 찾기</td></tr>
-        <tr><td>윤곽</td><td class="mono">PramaLLC/BEN3</td><td>대상 박스의 윤곽을 따서 빛나게 그리기</td></tr>
-      </table>
-    </div>
-    <div class="two">
-      <div class="panel">
-        <h3>확인한 것</h3>
-        <ul>
-          <li>두 카메라 영상에서 박스·트레이 검출과 윤곽</li>
-          <li>트레이 안 개수와 “정리 완료” 배너</li>
-          <li>음성 모델의 단어별 시각, 명령어 찾기 규칙</li>
-          <li>웹캠 실시간: 가리키며 “이거 담아줘” → 대상 고정, 손바닥 → 정지 (1회)</li>
-          <li>휴대폰 영상: “이거 여기다 담아줘” → 박스 고정 + 트레이를 담을 곳으로 표시</li>
-        </ul>
+        <article class="ex">
+          <div class="ex-media tall"><video id="exPhone" controls playsinline preload="metadata">
+            <source src="media/pointing_example.mp4" type="video/mp4">
+            <source src="../03_결과데모_제출용/결과데모_휴대폰_이거여기다담아줘.mp4" type="video/mp4">
+          </video></div>
+          <div class="ex-body">
+            <span class="badge rec">녹화 영상에 인식</span>
+            <h3>위에서 찍은 휴대폰 영상 “이거 여기다 담아줘”</h3>
+            <p class="meta mono">1080×1920 · 5.5초 + 마지막 장면 2.5초 정지 · 소리 있음</p>
+            <ol class="tl" data-video="exPhone">
+              <li><button type="button" data-t="0.4"><time>0:00</time><span>첫 번째 “이거 여기다 담아줘” · 손가락만 보여 손 인식이 안 돼 무시</span></button></li>
+              <li><button type="button" data-t="3.3"><time>0:03.4</time><span>‘이거’ · 트레이 오른쪽 위 박스를 가리킴</span></button></li>
+              <li><button type="button" data-t="3.9"><time>0:03.8</time><span>‘여기다’ · 트레이를 가리킴 → 담을 곳</span></button></li>
+              <li class="hit"><button type="button" data-t="5.1"><time>0:05.0</time><span>대상 고정 · 트레이에 “여기 · 담을 곳” 표시</span></button></li>
+            </ol>
+            <p class="hint">영상 파일의 소리를 받아써서 실시간과 같은 규칙으로 판단했습니다. 박스 수는 끝부분에서 3개로 잘못 세는 프레임이 있습니다.</p>
+          </div>
+        </article>
       </div>
-      <div class="panel">
-        <h3>아직 안 한 것</h3>
-        <ul>
-          <li>여러 사람·여러 번 시험해 성공률 재기</li>
-          <li>로봇 정책 연결(--on-start)</li>
-          <li>트레이 안 박스를 적게 세는 프레임이 남아 있음</li>
-        </ul>
-      </div>
-    </div>
-    <p class="hint">소스: <a href="https://github.com/boinlee/point-to-tidy" target="_blank" rel="noopener">github.com/boinlee/point-to-tidy</a> (비공개). 이 앱 화면의 시연 탭은 동작 흐름을 보여 주는 애니메이션입니다.</p>
-  </section>
+    </section>
 
-  <!-- 설정 -->
-  <section class="view" id="view-options" role="tabpanel" aria-labelledby="tab-btn-options" hidden>
-    <h2>설정</h2>
-    <form class="opts" id="optForm" onsubmit="return false">
-      <fieldset>
-        <legend>트리거 방식</legend>
-        <label class="radio"><input type="radio" name="mode" id="mode-gv" value="gesture+voice" checked><span>손짓 + 음성</span><small>가리키면서 “이거 치워줘”. 말한 시각과 손끝을 맞춰 봅니다.</small></label>
-        <label class="radio"><input type="radio" name="mode" id="mode-g" value="gesture"><span>손짓만</span><small>한 박스를 정해진 시간 동안 가리키면 고정합니다.</small></label>
-        <label class="radio"><input type="radio" name="mode" id="mode-v" value="voice"><span>음성만</span><small>“치워줘”를 들으면 다음 정리 대상을 고정합니다.</small></label>
-      </fieldset>
-      <fieldset>
-        <legend>시간</legend>
-        <div class="field">
-          <label for="hold">손짓 유지 시간 <span class="mono" id="holdVal">0.8초</span></label>
-          <input type="range" id="hold" min="0.4" max="1.5" step="0.1" value="0.8">
+    <!-- 결과 영상 -->
+    <section class="view" id="view-video" role="tabpanel" aria-labelledby="tab-btn-video" hidden>
+      <div class="vh"><div><p class="eyebrow">RESULTS</p><h1>로봇 정리 장면에 적용한 결과</h1></div></div>
+      <p class="notice">로봇이 박스를 담는 녹화 영상(로봇 제어 연결 전)에 프로그램의 인식 결과를 덧씌운 화면입니다. 손짓과 음성으로 지시하는 예시는 “카메라로 지시하기”에 있습니다.</p>
+      <div class="videos">
+        <div class="card vcard">
+          <b>로봇 정리 영상 · 49초</b>
+          <video id="vid1" controls muted playsinline preload="metadata">
+            <source src="media/robot_tidy.mp4" type="video/mp4">
+            <source src="../03_결과데모_제출용/결과데모_로봇정리영상_인식오버레이.mp4" type="video/mp4">
+          </video>
+          <p>박스 검출, 다음 정리 대상의 빛나는 윤곽, 트레이 안 개수와 “정리 완료” 배너. 휴대폰 세로 영상(1080×1920)을 4프레임마다 인식했습니다.</p>
         </div>
-        <div class="field">
-          <label for="pair">말과 손짓을 맞추는 구간 <span class="mono" id="pairVal">±1.5초</span></label>
-          <input type="range" id="pair" min="0.5" max="3" step="0.5" value="1.5">
+        <div class="card vcard">
+          <b>로봇 정면 카메라 · 30초</b>
+          <video id="vid2" controls muted playsinline preload="metadata">
+            <source src="media/robot_front.mp4" type="video/mp4">
+            <source src="../03_결과데모_제출용/결과데모_로봇정면카메라_인식오버레이.mp4" type="video/mp4">
+          </video>
+          <p>LeKiwi 정면 카메라(640×480) 900프레임을 3프레임마다 인식했습니다. 트레이는 “a purple storage bin.”으로 찾았습니다.</p>
         </div>
-        <div class="field">
-          <label for="speed">애니메이션 속도</label>
-          <select id="speed">
-            <option value="0.5">0.5배</option>
-            <option value="1" selected>1배</option>
-            <option value="1.5">1.5배</option>
-            <option value="2">2배</option>
-          </select>
+      </div>
+    </section>
+
+    <!-- 구성 -->
+    <section class="view" id="view-system" role="tabpanel" aria-labelledby="tab-btn-system" hidden>
+      <div class="vh"><div><p class="eyebrow">SYSTEM</p><h1>어떻게 동작하나요</h1></div></div>
+      <div class="flow">
+        <div class="step"><span class="n">01 입력</span><b>웹캠 · 마이크</b><p>또는 소리가 담긴 영상 파일</p></div>
+        <div class="step"><span class="n">02 인식</span><b>손 · 음성 · 박스</b><p>가리키기/손바닥, “이거 여기다 담아줘”와 단어별 시각, 박스·트레이 위치, 박스 윤곽</p></div>
+        <div class="step"><span class="n">03 판단</span><b>대상 · 담을 곳</b><p>‘이거’ ±1.5초의 손끝 → 박스, ‘여기’ 때 손끝 → 트레이. 손바닥이면 멈춥니다.</p></div>
+        <div class="step"><span class="n">04 출력</span><b>윤곽 · 실행</b><p>빛나는 윤곽, 정리 동작 실행(--on-start), 트레이 안 개수와 “정리 완료”</p></div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <tr><th style="width: 18%">역할</th><th style="width: 40%">모델</th><th>하는 일</th></tr>
+          <tr><td>손 모양</td><td class="mono">MediaPipe Gesture Recognizer</td><td>가리키기·손바닥 판별, 손끝 위치와 방향</td></tr>
+          <tr><td>음성</td><td class="mono">CohereLabs/cohere-transcribe-2.0-nano</td><td>한국어 받아쓰기와 단어별 시각. “담아/치워” + “이거” + “여기”를 찾습니다. 영상 파일은 그 소리를 받아씁니다</td></tr>
+          <tr><td>박스·트레이</td><td class="mono">IDEA-Research/grounding-dino-tiny</td><td>“a small cardboard box.”, 트레이 문구로 위치 찾기</td></tr>
+          <tr><td>윤곽</td><td class="mono">PramaLLC/BEN3</td><td>대상 박스의 윤곽을 따서 빛나게 그리기</td></tr>
+        </table>
+      </div>
+      <div class="two">
+        <div class="card">
+          <h3>확인한 것</h3>
+          <ul>
+            <li>두 카메라 영상에서 박스·트레이 검출과 윤곽</li>
+            <li>트레이 안 개수와 “정리 완료” 배너</li>
+            <li>음성 모델의 단어별 시각, 명령어 찾기 규칙</li>
+            <li>웹캠 실시간: 가리키며 “이거 담아줘” → 대상 고정, 손바닥 → 정지</li>
+            <li>휴대폰 영상: “이거 여기다 담아줘” → 박스 고정 + 트레이를 담을 곳으로 표시</li>
+          </ul>
         </div>
-      </fieldset>
-      <fieldset>
-        <legend>화면</legend>
-        <label class="check"><input type="checkbox" id="optGlow" checked>대상 박스 윤곽 빛내기</label>
-        <label class="check"><input type="checkbox" id="optDet" checked>검출 상자와 점수 보기</label>
-      </fieldset>
-      <fieldset>
-        <legend>같은 설정으로 실제 프로그램 실행</legend>
-        <pre class="cli" id="cli"></pre>
-        <div><button class="btn" type="button" id="btnCopy">명령 복사</button> <span class="hint" id="copyMsg"></span></div>
-      </fieldset>
-    </form>
-  </section>
-</main>
+        <div class="card">
+          <h3>다음 단계</h3>
+          <ul>
+            <li>여러 사람·여러 번 시험해 성공률 재기</li>
+            <li>학습한 정리 정책 연결(--on-start)</li>
+            <li>자동 라벨로 검출 모델 LoRA 미세조정</li>
+          </ul>
+        </div>
+      </div>
+      <p class="hint">소스: <a href="https://github.com/boinlee/point-to-tidy" target="_blank" rel="noopener">github.com/boinlee/point-to-tidy</a>. 시연 화면은 동작 흐름을 보여 주는 애니메이션입니다.</p>
+    </section>
+
+    <!-- 설정 -->
+    <section class="view" id="view-options" role="tabpanel" aria-labelledby="tab-btn-options" hidden>
+      <div class="vh"><div><p class="eyebrow">SETTINGS</p><h1>설정</h1><p>시연 애니메이션과 실제 프로그램 실행 명령에 같이 반영됩니다.</p></div></div>
+      <form class="opts" id="optForm" onsubmit="return false">
+        <fieldset>
+          <legend>트리거 방식</legend>
+          <label class="radio"><input type="radio" name="mode" id="mode-gv" value="gesture+voice" checked><span>손짓 + 음성</span><small>가리키면서 “이거 여기다 담아줘”. 말한 시각과 손끝을 맞춰 봅니다.</small></label>
+          <label class="radio"><input type="radio" name="mode" id="mode-g" value="gesture"><span>손짓만</span><small>한 박스를 정해진 시간 동안 가리키면 고정합니다.</small></label>
+          <label class="radio"><input type="radio" name="mode" id="mode-v" value="voice"><span>음성만</span><small>“담아줘”를 들으면 다음 정리 대상을 고정합니다.</small></label>
+        </fieldset>
+        <fieldset>
+          <legend>시간</legend>
+          <div class="field">
+            <label for="hold">손짓 유지 시간 <span class="mono" id="holdVal">0.8초</span></label>
+            <input type="range" id="hold" min="0.4" max="1.5" step="0.1" value="0.8">
+          </div>
+          <div class="field">
+            <label for="pair">말과 손짓을 맞추는 구간 <span class="mono" id="pairVal">±1.5초</span></label>
+            <input type="range" id="pair" min="0.5" max="3" step="0.5" value="1.5">
+          </div>
+          <div class="field">
+            <label for="speed">애니메이션 속도</label>
+            <select id="speed">
+              <option value="0.5">0.5배</option>
+              <option value="1" selected>1배</option>
+              <option value="1.5">1.5배</option>
+              <option value="2">2배</option>
+            </select>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>화면</legend>
+          <label class="check"><input type="checkbox" id="optGlow" checked>대상 박스 윤곽 빛내기</label>
+          <label class="check"><input type="checkbox" id="optDet" checked>검출 상자와 점수 보기</label>
+        </fieldset>
+        <fieldset>
+          <legend>같은 설정으로 실제 프로그램 실행</legend>
+          <div class="term">
+            <div class="term-bar"><i></i><i></i><i></i></div>
+            <pre class="cli" id="cli"></pre>
+          </div>
+          <div><button class="btn" type="button" id="btnCopy">명령 복사</button> <span class="hint" id="copyMsg"></span></div>
+        </fieldset>
+      </form>
+    </section>
+  </main>
+</div>
 
 <script>
 (() => {
@@ -617,8 +742,8 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
       const glow = el('rect', { class: 'glowline', x: -58, y: -48, width: 116, height: 96, rx: 12, filter: 'url(#fGlow)', opacity: 0 });
       const body = el('g', { filter: 'url(#fShadow)' });
       body.append(
-        el('rect', { x: -46, y: -36, width: 92, height: 72, rx: 4, fill: '#C49A6C', stroke: '#8A6440', 'stroke-width': 2 }),
-        el('rect', { x: -7, y: -36, width: 14, height: 72, fill: '#DEC092' }),
+        el('rect', { x: -46, y: -36, width: 92, height: 72, rx: 6, fill: 'url(#gBox)', stroke: '#8C6238', 'stroke-width': 2 }),
+        el('rect', { x: -7, y: -36, width: 14, height: 72, fill: '#E7CB9C', opacity: 0.9 }),
         el('line', { x1: -44, y1: 0, x2: -7, y2: 0, stroke: '#A27B52', 'stroke-width': 1.5 }),
         el('line', { x1: 7, y1: 0, x2: 44, y2: 0, stroke: '#A27B52', 'stroke-width': 1.5 }),
       );
@@ -629,8 +754,8 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
       g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); command(i); } });
 
       const dg = el('g');
-      const rect = el('rect', { class: 'detrect', width: 120, height: 100, rx: 3 });
-      const lbg = el('rect', { height: 22 });
+      const rect = el('path', { class: 'detrect' });
+      const lbg = el('rect', { height: 22, rx: 7 });
       const ltx = el('text', { class: 'detlabel' });
       dg.append(rect, lbg, ltx);
       det.append(dg);
@@ -650,6 +775,8 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
     const end = { x: BASE.x + d * Math.cos(a), y: BASE.y + d * Math.sin(a) };
     return { elbow, end };
   }
+  // 검출 상자는 네 모서리만 그린다.
+  const corners = (x, y, w, h, k = 18) => `M${x} ${y + k}V${y}H${x + k}M${x + w - k} ${y}H${x + w}V${y + k}M${x + w} ${y + h - k}V${y + h}H${x + w - k}M${x + k} ${y + h}H${x}V${y + h - k}`;
   const setL = (id, a, b) => { const n = document.getElementById(id); n.setAttribute('x1', a.x); n.setAttribute('y1', a.y); n.setAttribute('x2', b.x); n.setAttribute('y2', b.y); };
   function drawArm() {
     const { elbow, end } = ik(arm.x, arm.y);
@@ -716,9 +843,15 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
     $('#targetVal').textContent = text;
     $('#targetScore').textContent = score != null ? `점수 ${score.toFixed(2)}` : '';
   }
+  function bump(sel, v) {
+    const n = $(sel);
+    if (n.textContent === String(v)) return;
+    n.textContent = v;
+    n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump');
+  }
   function updateCounts() {
-    $('#outCount').textContent = outside();
-    $('#inCount').textContent = inside();
+    bump('#outCount', outside());
+    bump('#inCount', inside());
     syncButtons();
   }
   function stamp() {
@@ -975,7 +1108,7 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
   function drawWave(now) {
     if (!waveCols || now - waveColsAt > 1000) {
       const cs = getComputedStyle(document.documentElement);
-      waveCols = { on: cs.getPropertyValue('--accent').trim(), off: cs.getPropertyValue('--line').trim() };
+      waveCols = { on: cs.getPropertyValue('--accent').trim(), off: cs.getPropertyValue('--raise').trim() };
       waveColsAt = now;
     }
     levels.shift();
@@ -983,7 +1116,14 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
     const W = wave.width, H = wave.height, bw = W / levels.length;
     wctx.clearRect(0, 0, W, H);
     wctx.fillStyle = speaking ? waveCols.on : waveCols.off;
-    levels.forEach((v, k) => { const h = Math.max(4, v * H); wctx.fillRect(k * bw + 2, (H - h) / 2, bw - 4, h); });
+    levels.forEach((v, k) => {
+      const h = Math.max(4, v * H), x = k * bw + 3, y = (H - h) / 2;
+      wctx.globalAlpha = speaking ? 0.45 + 0.55 * (k / levels.length) : 1;
+      wctx.beginPath();
+      if (wctx.roundRect) wctx.roundRect(x, y, bw - 6, h, 3); else wctx.rect(x, y, bw - 6, h);
+      wctx.fill();
+    });
+    wctx.globalAlpha = 1;
   }
 
   function render(now) {
@@ -996,20 +1136,20 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
       b.cand.setAttribute('opacity', b.candidate && !b.locked ? 1 : 0);
       const col = b.locked || b.inTray ? 'var(--det-lock)' : b.candidate ? 'var(--det-cand)' : 'var(--det-box)';
       b.dg.style.display = opts.det && !b.held ? '' : 'none';
-      b.rect.setAttribute('x', b.x - 60); b.rect.setAttribute('y', b.y - 50);
+      b.rect.setAttribute('d', corners(b.x - 60, b.y - 50, 120, 100));
       b.rect.style.stroke = col;
       const label = b.locked ? `고정 · 박스 ${b.i + 1}` : b.candidate ? `가리킨 박스 ${b.i + 1}` : `박스 ${b.i + 1} ${b.score.toFixed(2)}`;
       if (b.ltx.textContent !== label) b.ltx.textContent = label;
-      const lw = label.length * 9 + 22;
-      b.lbg.setAttribute('x', b.x - 60); b.lbg.setAttribute('y', b.y - 72); b.lbg.setAttribute('width', lw);
+      const lw = label.length * 9 + 20;
+      b.lbg.setAttribute('x', b.x - 60); b.lbg.setAttribute('y', b.y - 78); b.lbg.setAttribute('width', lw);
       b.lbg.style.fill = col;
-      b.ltx.setAttribute('x', b.x - 53); b.ltx.setAttribute('y', b.y - 56);
+      b.ltx.setAttribute('x', b.x - 51); b.ltx.setAttribute('y', b.y - 62);
     });
     $('#detTray').style.display = opts.det ? '' : 'none';
     const tl = trayDest ? '여기 · 담을 곳' : `트레이 · 담긴 박스 ${inside()}개`;
     if ($('#trayLabel').textContent !== tl) $('#trayLabel').textContent = tl;
     const tc = trayDest ? 'var(--det-cand)' : 'var(--det-tray)';
-    trayRect.style.stroke = tc; trayRect.style.strokeWidth = trayDest ? 5 : 2; $('#trayLabelBg').style.fill = tc;
+    trayRect.style.stroke = tc; trayRect.style.strokeWidth = trayDest ? 5 : 3; $('#trayLabelBg').style.fill = tc;
     $('#trayLabelBg').setAttribute('width', trayDest ? 150 : 196);
 
     drawArm();
