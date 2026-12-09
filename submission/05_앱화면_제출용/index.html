@@ -343,8 +343,16 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
   <!-- 결과 영상 -->
   <section class="view" id="view-video" role="tabpanel" aria-labelledby="tab-btn-video" hidden>
     <h2>결과 영상</h2>
-    <p class="notice">두 영상 모두 녹화 영상에 프로그램의 인식 결과를 덧씌운 화면입니다. 영상 속 로봇은 손짓·음성 트리거로 움직인 것이 아닙니다.</p>
+    <p class="notice">③은 웹캠 실시간 실행을 그대로 녹화한 화면입니다. ①②는 녹화 영상에 프로그램의 인식 결과를 덧씌운 화면이고, 영상 속 로봇은 손짓·음성 트리거로 움직인 것이 아닙니다.</p>
     <div class="videos">
+      <div class="vcard">
+        <b>③ 웹캠 실시간 손짓 · 음성 트리거 · 22초</b>
+        <video id="vid3" controls muted playsinline preload="metadata">
+          <source src="media/webcam_live.mp4" type="video/mp4">
+          <source src="../03_결과데모_제출용/결과데모_웹캠실시간_손짓음성트리거.mp4" type="video/mp4">
+        </video>
+        <p>박스를 가리키고 “이거 담아줘”라고 말하자 대상이 고정되고(14초), 손바닥을 펴자 정지했습니다(20초). 처음 두 번은 말하는 순간 박스를 가리키지 않아 무시됐습니다. 영상에는 소리가 없고, 받아쓴 말은 화면 위쪽 “음성:” 줄에 나옵니다.</p>
+      </div>
       <div class="vcard">
         <b>① 로봇 정리 영상 · 49초</b>
         <video id="vid1" controls muted playsinline preload="metadata">
@@ -389,12 +397,13 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
           <li>두 카메라 영상에서 박스·트레이 검출과 윤곽</li>
           <li>트레이 안 개수와 “정리 완료” 배너</li>
           <li>음성 모델의 단어별 시각, 명령어 찾기 규칙</li>
+          <li>웹캠 실시간: 가리키며 “이거 담아줘” → 대상 고정, 손바닥 → 정지 (1회)</li>
         </ul>
       </div>
       <div class="panel">
         <h3>아직 안 한 것</h3>
         <ul>
-          <li>웹캠 손짓 + 한국어 음성 실시간 시험</li>
+          <li>여러 사람·여러 번 시험해 성공률 재기</li>
           <li>로봇 정책 연결(--on-start)</li>
           <li>트레이 안 박스를 적게 세는 프레임이 남아 있음</li>
         </ul>

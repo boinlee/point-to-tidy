@@ -17,7 +17,7 @@ RATE = 16000
 
 
 class VoiceTrigger(threading.Thread):
-    def __init__(self, keywords=("치워", "치어", "치우"), deixis=("이거", "이것", "요거", "저거", "이걸"),
+    def __init__(self, keywords=("치워", "치어", "치우", "담아", "담어", "넣어"), deixis=("이거", "이것", "요거", "저거", "이걸"),
                  window_s=3.0, hop_s=1.0, min_rms=0.01, cooldown_s=3.0, device="default", language="ko"):
         super().__init__(daemon=True)
         self.language = language

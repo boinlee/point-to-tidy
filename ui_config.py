@@ -17,7 +17,7 @@ COLORS = {
 
 TEXT = {
     "window": "Point-to-Tidy",
-    "ready": "준비 완료. 가리키면서 \"이거 치워줘\"라고 말하세요. (q 종료 · r 초기화 · s 수동 시작)",
+    "ready": "준비 완료. 가리키면서 \"이거 담아줘\"라고 말하세요. (q 종료 · r 초기화 · s 수동 시작)",
     "counts": "남은 박스 {out}개 · 트레이 안 {inside}개",
     "status": "상태: {state} · 손: {pose} · 트리거: {trigger}",
     "voice": "음성: {text}",
