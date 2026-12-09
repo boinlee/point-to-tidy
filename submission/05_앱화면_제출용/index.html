@@ -1,0 +1,975 @@
+<meta charset="utf-8">
+<title>Point-to-Tidy 앱</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* layout: sticky app bar with tabs; camera stage on the left, operator panels on the right; one column on phones */
+:root {
+  --bg: #F1F0F6;
+  --surface: #FFFFFF;
+  --surface2: #E9E7F2;
+  --line: #D8D5E6;
+  --fg: #16182B;
+  --muted: #5A5E78;
+  --accent: #5B3FD1;
+  --accent-fg: #FFFFFF;
+  --amber: #B97A08;
+  --ok: #1F7A4D;
+  --stop: #C3352B;
+  --f-body: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  --r: 14px;
+  /* camera stage: always a dark feed, same in both themes. colors follow ui_config.py */
+  --stage-bg: #14151F;
+  --stage-fg: #C9CCDE;
+  --table: #232634;
+  --table-line: #2C3040;
+  --det-box: #C8C8C8;
+  --det-cand: #FFDC50;
+  --det-lock: #78FF3C;
+  --det-stop: #FF3C3C;
+  --det-tray: #78C8FF;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1020; --surface: #181A2E; --surface2: #222540; --line: #2E314E;
+    --fg: #ECEAF6; --muted: #A3A6C2; --accent: #8E78F2; --accent-fg: #0F1020;
+    --amber: #F0B450; --ok: #4CC38A; --stop: #F06A5E; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1020; --surface: #181A2E; --surface2: #222540; --line: #2E314E;
+  --fg: #ECEAF6; --muted: #A3A6C2; --accent: #8E78F2; --accent-fg: #0F1020;
+  --amber: #F0B450; --ok: #4CC38A; --stop: #F06A5E; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 22px; font-weight: 900; letter-spacing: -0.3px; text-wrap: balance; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.appbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar-inner { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding-block: 10px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.logo { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); position: relative; flex: none; }
+.logo::after { content: ""; position: absolute; inset: 9px; border-radius: 3px; border: 2.5px solid var(--det-cand); box-shadow: 0 0 8px var(--det-cand); }
+.brand b { font-weight: 900; font-size: 18px; letter-spacing: -0.2px; display: block; line-height: 1.2; }
+.brand small { color: var(--muted); font-size: 12px; }
+.sub { font-size: 12px; font-weight: 700; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
+.tabs { display: flex; gap: 4px; margin-left: auto; background: var(--surface2); padding: 4px; border-radius: 12px; overflow-x: auto; max-width: 100%; }
+.tabs button { border: 0; background: none; padding: 7px 14px; border-radius: 9px; font: inherit; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--fg); font-weight: 700; box-shadow: 0 1px 3px rgba(20, 20, 40, 0.15); }
+.state-pill { display: flex; align-items: center; gap: 8px; font-weight: 700; padding: 6px 14px; border-radius: 999px; background: var(--surface2); white-space: nowrap; }
+.state-pill i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.state-pill[data-state="listen"] i, .state-pill[data-state="locked"] i { background: var(--amber); animation: blink 1s infinite; }
+.state-pill[data-state="running"] i { background: var(--accent); animation: blink 0.7s infinite; }
+.state-pill[data-state="done"] i { background: var(--ok); }
+.state-pill[data-state="stopped"] i { background: var(--stop); }
+@keyframes blink { 50% { opacity: 0.3; } }
+
+main { padding-block: 20px 48px; }
+.view { display: flex; flex-direction: column; gap: 20px; }
+
+.live-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+@media (max-width: 980px) { .live-grid { grid-template-columns: minmax(0, 1fr); } }
+.stage-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stage-card { background: var(--stage-bg); border-radius: var(--r); overflow: hidden; }
+.stage-top { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: space-between; color: var(--stage-fg); font-size: 12px; padding: 8px 14px; border-bottom: 1px solid var(--table-line); }
+.stage-top .rec::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--det-stop); margin-right: 6px; vertical-align: 1px; }
+#stage { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+#stage text { font-family: var(--f-body); }
+#stage .tline { stroke: var(--table-line); stroke-width: 1; }
+#stage .table { fill: var(--table); }
+#stage .box { cursor: pointer; outline: none; }
+#stage .box:focus-visible .candline { opacity: 1 !important; stroke: var(--det-cand); }
+#stage .glowline { fill: none; stroke-width: 6; transition: stroke 0.3s; }
+#stage .candline { fill: none; stroke: var(--det-cand); stroke-width: 3; stroke-dasharray: 10 7; }
+#stage .detrect { fill: none; stroke-width: 2; }
+#stage .detlabel { font-size: 14px; font-weight: 700; fill: #111218; }
+#stage .hudtx { fill: #EDEFF8; font-size: 16px; font-weight: 700; }
+#stage .fade { transition: opacity 0.25s; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn { font: inherit; font-weight: 700; border-radius: 10px; padding: 10px 16px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn.danger { color: var(--stop); border-color: var(--stop); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hint { color: var(--muted); font-size: 13px; }
+
+.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.panel h3 { font-size: 12px; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+.panel h3 .model { font-family: var(--f-mono); font-weight: 400; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--surface2); color: var(--muted); font-weight: 500; }
+.chip.on { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+.chip.on.done { background: var(--ok); color: var(--surface); }
+.chip.on.stopped { background: var(--stop); color: var(--surface); }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.kv b { font-size: 17px; }
+.kv .mono { color: var(--muted); font-size: 12px; }
+.counts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.count { background: var(--surface2); border-radius: 10px; padding: 8px 12px; }
+.count b { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; display: block; line-height: 1.15; }
+.count span { font-size: 12px; color: var(--muted); }
+.words { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; align-items: center; }
+.words .empty { color: var(--muted); font-size: 13px; }
+.word { font-family: var(--f-mono); font-size: 11px; border: 1.5px solid var(--line); border-radius: 8px; padding: 2px 8px; color: var(--muted); }
+.word b { font-family: var(--f-body); font-size: 14px; color: var(--fg); margin-right: 6px; }
+.word.deixis { border-color: var(--amber); }
+.word.verb { border-color: var(--accent); }
+#wave { width: 100%; height: 36px; display: block; }
+.log { font-family: var(--f-mono); font-size: 12px; max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+.log div { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
+.log time { color: var(--muted); }
+.log .k-lock span { color: var(--amber); }
+.log .k-stop span { color: var(--stop); }
+.log .k-done span { color: var(--ok); }
+
+/* video tab */
+.videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
+.vcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.vcard video { width: 100%; max-height: 640px; background: var(--stage-bg); border-radius: 10px; display: block; }
+.vcard p { color: var(--muted); font-size: 14px; }
+.notice { background: var(--surface2); border-radius: 10px; padding: 10px 14px; font-size: 14px; color: var(--fg); max-width: 70ch; }
+
+/* system tab */
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 860px) { .flow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 480px) { .flow { grid-template-columns: minmax(0, 1fr); } }
+.step { background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--accent); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.step .n { font-size: 12px; font-weight: 700; color: var(--accent); }
+.step b { font-size: 17px; }
+.step p { font-size: 14px; color: var(--muted); }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: 0.04em; }
+tr:last-child td { border-bottom: 0; }
+td.mono { font-size: 13px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.two ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
+.two h3 { font-size: 15px; }
+a { color: var(--accent); }
+
+/* options tab */
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+fieldset { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 14px 16px; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+legend { font-weight: 700; padding: 0 6px; }
+.radio { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; cursor: pointer; }
+.radio input { margin-top: 5px; }
+.radio small { grid-column: 2; color: var(--muted); font-size: 13px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { display: flex; justify-content: space-between; font-weight: 500; }
+.field input[type="range"] { width: 100%; accent-color: var(--accent); }
+.check { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); }
+pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: var(--stage-bg); color: var(--stage-fg); border-radius: 10px; padding: 12px 14px; overflow-x: auto; white-space: pre; }
+
+@media (prefers-reduced-motion: reduce) { .state-pill i { animation: none !important; } }
+</style>
+
+<header class="appbar">
+  <div class="wrap bar-inner">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div><b>Point-to-Tidy</b><small>가리키고 “이거 치워줘” 하면 로봇이 치웁니다</small></div>
+      <span class="sub">제출용</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="화면">
+      <button role="tab" id="tab-btn-live" data-tab="live" aria-selected="true">시연</button>
+      <button role="tab" id="tab-btn-video" data-tab="video" aria-selected="false">결과 영상</button>
+      <button role="tab" id="tab-btn-system" data-tab="system" aria-selected="false">구성</button>
+      <button role="tab" id="tab-btn-options" data-tab="options" aria-selected="false">설정</button>
+    </nav>
+    <div class="state-pill" id="statePill" data-state="idle" aria-live="polite"><i></i><span>대기</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 시연 -->
+  <section class="view" id="view-live" role="tabpanel" aria-labelledby="tab-btn-live">
+    <div class="live-grid">
+      <div class="stage-col">
+        <div class="stage-card">
+          <div class="stage-top">
+            <span class="rec">카메라 0 · 1280×720</span>
+            <span>애니메이션 시뮬레이션 · 실제 카메라 입력 아님</span>
+          </div>
+          <svg id="stage" viewBox="0 0 960 600" role="img" aria-label="작업대: 박스 3개, 회색 트레이, 로봇 팔">
+            <defs>
+              <filter id="fGlow" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="7" result="b"/>
+                <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+              <filter id="fShadow" x="-30%" y="-30%" width="160%" height="170%">
+                <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.5"/>
+              </filter>
+            </defs>
+            <rect class="table" x="0" y="0" width="960" height="600"/>
+            <g id="grid"></g>
+
+            <g id="tray" filter="url(#fShadow)">
+              <rect x="630" y="150" width="290" height="300" rx="20" fill="#7A7F95"/>
+              <rect x="646" y="166" width="258" height="268" rx="12" fill="#5E6378"/>
+              <g stroke="#6A6F86" stroke-width="3">
+                <line x1="652" y1="234" x2="898" y2="234"/><line x1="652" y1="300" x2="898" y2="300"/><line x1="652" y1="366" x2="898" y2="366"/>
+              </g>
+            </g>
+            <g id="detTray">
+              <rect class="detrect" x="622" y="142" width="306" height="316" rx="4" style="stroke: var(--det-tray)"/>
+              <rect id="trayLabelBg" x="622" y="118" width="196" height="24" style="fill: var(--det-tray)"/>
+              <text id="trayLabel" class="detlabel" x="630" y="136">트레이 · 담긴 박스 0개</text>
+            </g>
+
+            <g id="boxLayer"></g>
+            <g id="detLayer"></g>
+
+            <circle id="ring" r="70" fill="none" stroke-width="6" stroke-linecap="round" style="stroke: var(--det-cand)" opacity="0"/>
+            <line id="ray" stroke-width="3" stroke-dasharray="12 9" stroke-linecap="round" style="stroke: var(--det-cand)" opacity="0"/>
+
+            <g id="arm" filter="url(#fShadow)">
+              <line id="l1o" stroke="#111219" stroke-width="42" stroke-linecap="round"/>
+              <line id="l1" stroke="#C9CDDA" stroke-width="32" stroke-linecap="round"/>
+              <line id="l1s" stroke="#6E55E0" stroke-width="5" stroke-linecap="round"/>
+              <line id="l2o" stroke="#111219" stroke-width="34" stroke-linecap="round"/>
+              <line id="l2" stroke="#D8DBE6" stroke-width="24" stroke-linecap="round"/>
+              <circle id="elbow" r="21" fill="#9DA3B8" stroke="#111219" stroke-width="4"/>
+              <path id="gripO" fill="none" stroke="#111219" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="grip" fill="none" stroke="#E4E7EF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle id="wrist" r="14" fill="#7B8199" stroke="#111219" stroke-width="3"/>
+              <circle cx="480" cy="-6" r="56" fill="#3A3F55" stroke="#111219" stroke-width="4"/>
+              <circle cx="480" cy="-6" r="22" fill="#6E55E0"/>
+            </g>
+
+            <g id="handPoint" opacity="0">
+              <rect x="-360" y="-44" width="190" height="92" rx="22" fill="#34406A"/>
+              <rect x="-200" y="-40" width="118" height="84" rx="32" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
+              <rect x="-120" y="12" width="46" height="20" rx="10" fill="#DCA77D" stroke="#B07A50" stroke-width="2"/>
+              <rect x="-124" y="29" width="42" height="18" rx="9" fill="#DCA77D" stroke="#B07A50" stroke-width="2"/>
+              <rect x="-166" y="-58" width="74" height="24" rx="12" fill="#E6B48C" stroke="#B07A50" stroke-width="2" transform="rotate(14 -129 -46)"/>
+              <rect x="-104" y="-15" width="104" height="28" rx="14" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
+              <ellipse cx="-13" cy="-1" rx="7" ry="6" fill="#F3D5BA"/>
+            </g>
+
+            <g id="handPalm" transform="translate(480 440)" opacity="0">
+              <g id="palmInner">
+                <circle r="132" fill="none" stroke-width="6" stroke-dasharray="14 10" style="stroke: var(--det-stop)"/>
+                <rect x="-60" y="70" width="120" height="120" rx="24" fill="#34406A"/>
+                <rect x="-62" y="-84" width="28" height="86" rx="14" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
+                <rect x="-31" y="-100" width="28" height="100" rx="14" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
+                <rect x="0" y="-96" width="28" height="96" rx="14" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
+                <rect x="31" y="-78" width="27" height="80" rx="13" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
+                <rect x="50" y="-4" width="26" height="72" rx="13" fill="#E6B48C" stroke="#B07A50" stroke-width="2" transform="rotate(-32 63 32)"/>
+                <rect x="-64" y="-30" width="128" height="114" rx="40" fill="#E6B48C" stroke="#B07A50" stroke-width="2"/>
+              </g>
+            </g>
+
+            <g id="bubble" class="fade" opacity="0">
+              <path d="M672 566 L650 594 L708 566 Z" fill="#FFFFFF"/>
+              <rect x="640" y="496" width="292" height="72" rx="22" fill="#FFFFFF"/>
+              <circle cx="678" cy="532" r="18" fill="#5B3FD1"/>
+              <rect x="672" y="519" width="12" height="20" rx="6" fill="#FFFFFF"/>
+              <path d="M667 532 a11 11 0 0 0 22 0 M678 543 v6" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+              <text id="bubbleTx" x="708" y="542" font-size="27" font-weight="900" fill="#16182B"></text>
+            </g>
+
+            <g id="hud">
+              <rect id="hudBg" x="14" y="14" width="300" height="82" rx="10" fill="#0B0C14" opacity="0.74"/>
+              <text id="hud1" class="hudtx" x="28" y="42"></text>
+              <text id="hud2" class="hudtx" x="28" y="66"></text>
+              <text id="hud3" class="hudtx" x="28" y="88" style="font-weight: 500; font-size: 14px; fill: #BFC3D6"></text>
+            </g>
+
+            <g id="banner" class="fade" opacity="0">
+              <rect id="bannerBg" x="330" y="112" width="300" height="60" rx="30"/>
+              <text id="bannerTx" x="480" y="152" text-anchor="middle" font-size="28" font-weight="900" fill="#111218"></text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="controls">
+          <button class="btn primary" id="btnCmd" type="button">▶ 명령 보내기</button>
+          <button class="btn" id="btnAll" type="button">모두 정리</button>
+          <button class="btn danger" id="btnStop" type="button">✋ 손바닥 · 정지</button>
+          <button class="btn" id="btnReset" type="button">처음으로</button>
+        </div>
+        <p class="hint">작업대의 박스를 직접 눌러도 그 박스를 가리키며 명령합니다. 트리거 방식과 속도는 설정 탭에서 바꿉니다.</p>
+      </div>
+
+      <aside class="side" aria-label="인식 상태">
+        <div class="panel">
+          <h3>진행 단계</h3>
+          <div class="chips" id="flowChips"></div>
+        </div>
+
+        <div class="panel">
+          <h3>음성 <span class="model">cohere-transcribe-2.0-nano · ko</span></h3>
+          <canvas id="wave" width="600" height="72" aria-hidden="true"></canvas>
+          <div class="kv"><span id="asrStatus">대기 중</span><span class="mono">3초 창 · 1초 간격</span></div>
+          <div class="words" id="words"><span class="empty">아직 받아쓴 말이 없습니다</span></div>
+        </div>
+
+        <div class="panel">
+          <h3>손 <span class="model">mediapipe gesture</span></h3>
+          <div class="kv"><b id="poseVal">손 없음</b><span class="mono" id="tipVal">손끝 –</span></div>
+        </div>
+
+        <div class="panel">
+          <h3>대상과 트레이 <span class="model">grounding-dino · BEN3</span></h3>
+          <div class="kv"><b id="targetVal">없음</b><span class="mono" id="targetScore"></span></div>
+          <div class="counts">
+            <div class="count"><b id="outCount">3</b><span>남은 박스</span></div>
+            <div class="count"><b id="inCount">0</b><span>트레이 안</span></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>기록</h3>
+          <div class="log" id="log" aria-live="polite"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 결과 영상 -->
+  <section class="view" id="view-video" role="tabpanel" aria-labelledby="tab-btn-video" hidden>
+    <h2>결과 영상</h2>
+    <p class="notice">두 영상 모두 녹화 영상에 프로그램의 인식 결과를 덧씌운 화면입니다. 영상 속 로봇은 손짓·음성 트리거로 움직인 것이 아닙니다.</p>
+    <div class="videos">
+      <div class="vcard">
+        <b>① 로봇 정리 영상 · 49초</b>
+        <video id="vid1" controls muted playsinline preload="metadata">
+          <source src="media/robot_tidy.mp4" type="video/mp4">
+          <source src="../03_결과데모_제출용/결과데모_로봇정리영상_인식오버레이.mp4" type="video/mp4">
+        </video>
+        <p>박스 검출, 다음 정리 대상의 빛나는 윤곽, 트레이 안 개수와 “정리 완료” 배너. 휴대폰 세로 영상(1080×1920)을 4프레임마다 인식했습니다.</p>
+      </div>
+      <div class="vcard">
+        <b>② 로봇 정면 카메라 · 30초</b>
+        <video id="vid2" controls muted playsinline preload="metadata">
+          <source src="media/robot_front.mp4" type="video/mp4">
+          <source src="../03_결과데모_제출용/결과데모_로봇정면카메라_인식오버레이.mp4" type="video/mp4">
+        </video>
+        <p>LeKiwi 정면 카메라(640×480) 900프레임을 3프레임마다 인식했습니다. 트레이는 “a purple storage bin.”으로 찾았습니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 구성 -->
+  <section class="view" id="view-system" role="tabpanel" aria-labelledby="tab-btn-system" hidden>
+    <h2>어떻게 동작하나요</h2>
+    <div class="flow">
+      <div class="step"><span class="n">1 입력</span><b>웹캠 · 마이크</b><p>또는 녹화 영상 파일</p></div>
+      <div class="step"><span class="n">2 인식</span><b>손 · 음성 · 박스</b><p>가리키기/손바닥, “이거 치워줘”와 단어별 시각, 박스·트레이 위치, 박스 윤곽</p></div>
+      <div class="step"><span class="n">3 판단</span><b>대상 고정</b><p>‘이거’를 말한 시각 ±1.5초 안에 손끝이 가리킨 박스를 고정합니다. 손바닥이면 멈춥니다.</p></div>
+      <div class="step"><span class="n">4 출력</span><b>윤곽 · 실행</b><p>빛나는 윤곽, 정리 동작 실행(--on-start), 트레이 안 개수와 “정리 완료”</p></div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <tr><th style="width: 18%">역할</th><th style="width: 40%">모델</th><th>하는 일</th></tr>
+        <tr><td>손 모양</td><td class="mono">MediaPipe Gesture Recognizer</td><td>가리키기·손바닥 판별, 손끝 위치와 방향</td></tr>
+        <tr><td>음성</td><td class="mono">CohereLabs/cohere-transcribe-2.0-nano</td><td>한국어 받아쓰기와 단어별 시각. “치워” + “이거”를 찾습니다</td></tr>
+        <tr><td>박스·트레이</td><td class="mono">IDEA-Research/grounding-dino-tiny</td><td>“a small cardboard box.”, 트레이 문구로 위치 찾기</td></tr>
+        <tr><td>윤곽</td><td class="mono">PramaLLC/BEN3</td><td>대상 박스의 윤곽을 따서 빛나게 그리기</td></tr>
+      </table>
+    </div>
+    <div class="two">
+      <div class="panel">
+        <h3>확인한 것</h3>
+        <ul>
+          <li>두 카메라 영상에서 박스·트레이 검출과 윤곽</li>
+          <li>트레이 안 개수와 “정리 완료” 배너</li>
+          <li>음성 모델의 단어별 시각, 명령어 찾기 규칙</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>아직 안 한 것</h3>
+        <ul>
+          <li>웹캠 손짓 + 한국어 음성 실시간 시험</li>
+          <li>로봇 정책 연결(--on-start)</li>
+          <li>트레이 안 박스를 적게 세는 프레임이 남아 있음</li>
+        </ul>
+      </div>
+    </div>
+    <p class="hint">소스: <a href="https://github.com/boinlee/point-to-tidy" target="_blank" rel="noopener">github.com/boinlee/point-to-tidy</a> (비공개). 이 앱 화면의 시연 탭은 동작 흐름을 보여 주는 애니메이션입니다.</p>
+  </section>
+
+  <!-- 설정 -->
+  <section class="view" id="view-options" role="tabpanel" aria-labelledby="tab-btn-options" hidden>
+    <h2>설정</h2>
+    <form class="opts" id="optForm" onsubmit="return false">
+      <fieldset>
+        <legend>트리거 방식</legend>
+        <label class="radio"><input type="radio" name="mode" id="mode-gv" value="gesture+voice" checked><span>손짓 + 음성</span><small>가리키면서 “이거 치워줘”. 말한 시각과 손끝을 맞춰 봅니다.</small></label>
+        <label class="radio"><input type="radio" name="mode" id="mode-g" value="gesture"><span>손짓만</span><small>한 박스를 정해진 시간 동안 가리키면 고정합니다.</small></label>
+        <label class="radio"><input type="radio" name="mode" id="mode-v" value="voice"><span>음성만</span><small>“치워줘”를 들으면 다음 정리 대상을 고정합니다.</small></label>
+      </fieldset>
+      <fieldset>
+        <legend>시간</legend>
+        <div class="field">
+          <label for="hold">손짓 유지 시간 <span class="mono" id="holdVal">0.8초</span></label>
+          <input type="range" id="hold" min="0.4" max="1.5" step="0.1" value="0.8">
+        </div>
+        <div class="field">
+          <label for="pair">말과 손짓을 맞추는 구간 <span class="mono" id="pairVal">±1.5초</span></label>
+          <input type="range" id="pair" min="0.5" max="3" step="0.5" value="1.5">
+        </div>
+        <div class="field">
+          <label for="speed">애니메이션 속도</label>
+          <select id="speed">
+            <option value="0.5">0.5배</option>
+            <option value="1" selected>1배</option>
+            <option value="1.5">1.5배</option>
+            <option value="2">2배</option>
+          </select>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>화면</legend>
+        <label class="check"><input type="checkbox" id="optGlow" checked>대상 박스 윤곽 빛내기</label>
+        <label class="check"><input type="checkbox" id="optDet" checked>검출 상자와 점수 보기</label>
+      </fieldset>
+      <fieldset>
+        <legend>같은 설정으로 실제 프로그램 실행</legend>
+        <pre class="cli" id="cli"></pre>
+        <div><button class="btn" type="button" id="btnCopy">명령 복사</button> <span class="hint" id="copyMsg"></span></div>
+      </fieldset>
+    </form>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- scene constants (SVG units) ----
+  const BASE = { x: 480, y: -6 }, L1 = 300, L2 = 270, HOME = { x: 500, y: 150 };
+  const TRAY = { x: 630, y: 150, w: 290, h: 300 };
+  const SLOTS = [{ x: 712, y: 236, r: -4 }, { x: 842, y: 254, r: 6 }, { x: 772, y: 372, r: 2 }];
+  const START = [
+    { x: 190, y: 196, r: -8, score: 0.71 },
+    { x: 368, y: 306, r: 5, score: 0.64 },
+    { x: 206, y: 456, r: 12, score: 0.58 },
+  ];
+  const HAND_FROM = { dx: -200, dy: 300 };  // 대상 박스 기준, 왼쪽 아래에서 들어온다
+  const STATES = [['idle', '대기'], ['listen', '듣는 중'], ['locked', '대상 고정'], ['running', '실행 중'], ['done', '완료'], ['stopped', '정지']];
+  const STATE_KO = Object.fromEntries(STATES);
+  const POSE_KO = { point: '가리키기', palm: '손바닥(정지)', none: '손 없음' };
+  const MODE_KO = { 'gesture+voice': '손짓+음성', gesture: '손짓', voice: '음성' };
+
+  // ---- options (remembered per viewer) ----
+  const opts = { mode: 'gesture+voice', speed: 1, hold: 0.8, pair: 1.5, glow: true, det: true };
+  try { Object.assign(opts, JSON.parse(localStorage.getItem('ptt-opts') || '{}')); } catch (e) {}
+  const saveOpts = () => { try { localStorage.setItem('ptt-opts', JSON.stringify(opts)); } catch (e) {} };
+
+  // ---- runtime state ----
+  let boxes = [];
+  const arm = { x: HOME.x, y: HOME.y, open: 1 };
+  const hand = { vis: 0, x: 0, y: 0, ang: 0, palm: 0, pose: 'none' };
+  const ray = { vis: 0, x1: 0, y1: 0, x2: 0, y2: 0 };
+  const ring = { vis: 0, x: 0, y: 0, p: 0 };
+  let state = 'idle', runToken = 0, busy = false, speaking = false;
+  let banner = { text: '', kind: 'lock', until: 0 };
+  let voiceLine = '(대기 중)';
+  const t0 = performance.now();
+
+  // ---- table grid ----
+  const grid = $('#grid');
+  for (let x = 60; x < 960; x += 60) grid.append(el('line', { class: 'tline', x1: x, y1: 0, x2: x, y2: 600 }));
+  for (let y = 60; y < 600; y += 60) grid.append(el('line', { class: 'tline', x1: 0, y1: y, x2: 960, y2: y }));
+
+  // ---- boxes ----
+  function makeBoxes() {
+    const layer = $('#boxLayer'), det = $('#detLayer');
+    layer.replaceChildren(); det.replaceChildren();
+    boxes = START.map((s, i) => {
+      const g = el('g', { class: 'box', tabindex: 0, role: 'button', 'aria-label': `박스 ${i + 1}에 명령 보내기` });
+      const glow = el('rect', { class: 'glowline', x: -58, y: -48, width: 116, height: 96, rx: 12, filter: 'url(#fGlow)', opacity: 0 });
+      const body = el('g', { filter: 'url(#fShadow)' });
+      body.append(
+        el('rect', { x: -46, y: -36, width: 92, height: 72, rx: 4, fill: '#C49A6C', stroke: '#8A6440', 'stroke-width': 2 }),
+        el('rect', { x: -7, y: -36, width: 14, height: 72, fill: '#DEC092' }),
+        el('line', { x1: -44, y1: 0, x2: -7, y2: 0, stroke: '#A27B52', 'stroke-width': 1.5 }),
+        el('line', { x1: 7, y1: 0, x2: 44, y2: 0, stroke: '#A27B52', 'stroke-width': 1.5 }),
+      );
+      const cand = el('rect', { class: 'candline', x: -56, y: -46, width: 112, height: 92, rx: 10, opacity: 0 });
+      g.append(glow, body, cand);
+      layer.append(g);
+      g.addEventListener('click', () => command(i));
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); command(i); } });
+
+      const dg = el('g');
+      const rect = el('rect', { class: 'detrect', width: 120, height: 100, rx: 3 });
+      const lbg = el('rect', { height: 22 });
+      const ltx = el('text', { class: 'detlabel' });
+      dg.append(rect, lbg, ltx);
+      det.append(dg);
+      return { ...s, i, g, glow, cand, dg, rect, lbg, ltx, inTray: false, held: false, lift: 0, locked: false, candidate: false };
+    });
+  }
+
+  // ---- arm inverse kinematics ----
+  function ik(tx, ty) {
+    const dx = tx - BASE.x, dy = ty - BASE.y;
+    let d = Math.hypot(dx, dy);
+    d = Math.max(Math.abs(L1 - L2) + 1, Math.min(L1 + L2 - 1, d));
+    const a = Math.atan2(dy, dx);
+    const c = Math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d));
+    const s = a - c;
+    const elbow = { x: BASE.x + L1 * Math.cos(s), y: BASE.y + L1 * Math.sin(s) };
+    const end = { x: BASE.x + d * Math.cos(a), y: BASE.y + d * Math.sin(a) };
+    return { elbow, end };
+  }
+  const setL = (id, a, b) => { const n = document.getElementById(id); n.setAttribute('x1', a.x); n.setAttribute('y1', a.y); n.setAttribute('x2', b.x); n.setAttribute('y2', b.y); };
+  function drawArm() {
+    const { elbow, end } = ik(arm.x, arm.y);
+    let ux = end.x - elbow.x, uy = end.y - elbow.y; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+    const px = -uy, py = ux;
+    const wrist = { x: end.x - ux * 30, y: end.y - uy * 30 };
+    const g = 34 + 20 * arm.open;
+    setL('l1o', BASE, elbow); setL('l1', BASE, elbow);
+    setL('l1s', { x: BASE.x + (elbow.x - BASE.x) * 0.2, y: BASE.y + (elbow.y - BASE.y) * 0.2 }, { x: BASE.x + (elbow.x - BASE.x) * 0.8, y: BASE.y + (elbow.y - BASE.y) * 0.8 });
+    setL('l2o', elbow, wrist); setL('l2', elbow, wrist);
+    $('#elbow').setAttribute('cx', elbow.x); $('#elbow').setAttribute('cy', elbow.y);
+    $('#wrist').setAttribute('cx', wrist.x); $('#wrist').setAttribute('cy', wrist.y);
+    const a = { x: wrist.x + px * g, y: wrist.y + py * g }, b = { x: wrist.x - px * g, y: wrist.y - py * g };
+    const d = `M${a.x + ux * 52} ${a.y + uy * 52} L${a.x} ${a.y} L${b.x} ${b.y} L${b.x + ux * 52} ${b.y + uy * 52}`;
+    $('#gripO').setAttribute('d', d); $('#grip').setAttribute('d', d);
+  }
+
+  // ---- animation helpers ----
+  const CANCEL = Symbol('cancel');
+  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function tween(ms, fn, tk) {
+    ms = ms / opts.speed;
+    return new Promise((res, rej) => {
+      const start = performance.now();
+      const step = (now) => {
+        if (tk !== runToken) { rej(CANCEL); return; }
+        const t = ms <= 0 ? 1 : Math.min(1, (now - start) / ms);
+        fn(ease(t), t);
+        if (t < 1) requestAnimationFrame(step); else res();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  const wait = (ms, tk) => tween(ms, () => {}, tk);
+
+  // ---- side panel ----
+  const outside = () => boxes.filter((b) => !b.inTray).length;
+  const inside = () => boxes.length - outside();
+  function setState(s) {
+    state = s;
+    const pill = $('#statePill');
+    pill.dataset.state = s;
+    pill.querySelector('span').textContent = STATE_KO[s];
+    $('#flowChips').replaceChildren(...STATES.map(([k, v]) => {
+      const c = document.createElement('span');
+      c.className = 'chip' + (k === s ? ' on ' + k : '');
+      c.textContent = v;
+      return c;
+    }));
+    syncButtons();
+  }
+  function syncButtons() {
+    $('#btnCmd').disabled = busy || outside() === 0;
+    $('#btnAll').disabled = busy || outside() === 0;
+    $('#btnStop').disabled = !busy || state === 'stopped';
+  }
+  function setPose(p) {
+    hand.pose = p;
+    $('#poseVal').textContent = POSE_KO[p];
+    $('#tipVal').textContent = p === 'point' ? `손끝 ${Math.round(hand.x / 960 * 1280)}, ${Math.round(hand.y / 600 * 720)}` : '손끝 –';
+  }
+  function setTarget(text, score) {
+    $('#targetVal').textContent = text;
+    $('#targetScore').textContent = score != null ? `점수 ${score.toFixed(2)}` : '';
+  }
+  function updateCounts() {
+    $('#outCount').textContent = outside();
+    $('#inCount').textContent = inside();
+    syncButtons();
+  }
+  function stamp() {
+    const s = (performance.now() - t0) / 1000;
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+  }
+  function log(msg, kind = '') {
+    const row = document.createElement('div');
+    if (kind) row.className = 'k-' + kind;
+    const t = document.createElement('time'); t.textContent = stamp();
+    const m = document.createElement('span'); m.textContent = msg;
+    row.append(t, m);
+    const box = $('#log');
+    box.prepend(row);
+    while (box.children.length > 40) box.lastChild.remove();
+  }
+  function setWords(list) {
+    const w = $('#words');
+    if (!list) { w.innerHTML = '<span class="empty">아직 받아쓴 말이 없습니다</span>'; return; }
+    w.replaceChildren(...list.map((x) => {
+      const c = document.createElement('span');
+      c.className = 'word ' + (x.k || '');
+      c.innerHTML = `<b></b>${x.s.toFixed(2)}–${x.e.toFixed(2)}s`;
+      c.querySelector('b').textContent = x.w;
+      return c;
+    }));
+  }
+  function showBanner(text, kind, ms) {
+    banner = { text, kind, until: performance.now() + ms / opts.speed };
+    const tx = $('#bannerTx');
+    tx.textContent = text;
+    const w = (tx.getComputedTextLength ? tx.getComputedTextLength() : text.length * 28) + 64;
+    const bg = $('#bannerBg');
+    bg.setAttribute('width', w); bg.setAttribute('x', 480 - w / 2);
+    bg.style.fill = kind === 'stop' ? 'var(--det-stop)' : kind === 'done' ? 'var(--det-lock)' : 'var(--det-cand)';
+    tx.setAttribute('fill', kind === 'stop' ? '#FFFFFF' : '#111218');
+  }
+
+  // ---- hand ----
+  function handGeometry(b) {
+    let vx = -HAND_FROM.dx, vy = -HAND_FROM.dy;
+    const L = Math.hypot(vx, vy); vx /= L; vy /= L;
+    return { vx, vy, tip: { x: b.x - vx * 115, y: b.y - vy * 115 }, ang: Math.atan2(vy, vx) * 180 / Math.PI };
+  }
+  async function handEnter(b, tk) {
+    const h = handGeometry(b);
+    hand.ang = h.ang;
+    await tween(750, (e) => {
+      hand.x = lerp(h.tip.x - h.vx * 460, h.tip.x, e);
+      hand.y = lerp(h.tip.y - h.vy * 460, h.tip.y, e);
+      hand.vis = Math.min(1, e * 2);
+    }, tk);
+    setPose('point');
+    Object.assign(ray, { vis: 1, x1: h.tip.x + h.vx * 6, y1: h.tip.y + h.vy * 6, x2: b.x - h.vx * 54, y2: b.y - h.vy * 54 });
+  }
+  async function handLeave(b, tk) {
+    const h = handGeometry(b);
+    ray.vis = 0;
+    await tween(550, (e) => {
+      hand.x = lerp(h.tip.x, h.tip.x - h.vx * 460, e);
+      hand.y = lerp(h.tip.y, h.tip.y - h.vy * 460, e);
+      hand.vis = 1 - e;
+    }, tk);
+    setPose('none');
+  }
+
+  // ---- voice ----
+  async function speak(tk) {
+    const jitter = () => (Math.random() - 0.5) * 0.06;
+    const words = [
+      { w: '이거', s: 0.42 + jitter(), e: 0.61, k: 'deixis' },
+      { w: '치워줘', s: 0.66 + jitter(), e: 1.08, k: 'verb' },
+    ];
+    $('#bubbleTx').textContent = '';
+    $('#bubble').setAttribute('opacity', 1);
+    $('#asrStatus').textContent = '듣는 중';
+    speaking = true;
+    await wait(380, tk);
+    $('#bubbleTx').textContent = '이거';
+    await wait(320, tk);
+    $('#bubbleTx').textContent = '이거 치워줘';
+    await wait(460, tk);
+    speaking = false;
+    $('#asrStatus').textContent = '받아쓰는 중…';
+    voiceLine = '(받아쓰는 중)';
+    await wait(650, tk);
+    setWords(words);
+    $('#asrStatus').textContent = '“치워” + 지시어 “이거” 찾음';
+    voiceLine = '이거 치워줘';
+    log(`음성: “이거 치워줘” · ‘이거’ ${words[0].s.toFixed(2)}초`);
+    return words[0].s;
+  }
+
+  // ---- one command ----
+  function freeSlot() { return SLOTS[Math.min(inside(), SLOTS.length - 1)]; }
+
+  async function command(i) {
+    const b = boxes[i];
+    if (busy) { log('작업 중이라 새 명령을 받지 않았습니다'); return false; }
+    if (!b || b.inTray) { log(`박스 ${i + 1}은 이미 트레이 안에 있습니다`); return false; }
+    busy = true;
+    const tk = ++runToken;
+    try {
+      setState('listen');
+      setWords(null);
+      voiceLine = '(대기 중)';
+      $('#asrStatus').textContent = '대기 중';
+      const mode = opts.mode;
+
+      if (mode !== 'voice') {
+        await handEnter(b, tk);
+        b.candidate = true;
+        setTarget(`박스 ${i + 1} · 가리킨 박스`, b.score);
+        log(`손: 가리키기 → 박스 ${i + 1} (손끝 방향)`);
+      }
+      if (mode === 'gesture') {
+        Object.assign(ring, { vis: 1, x: b.x, y: b.y, p: 0 });
+        await tween(opts.hold * 1000, (e, t) => { ring.p = t; }, tk);
+        ring.vis = 0;
+        log(`손짓 ${opts.hold.toFixed(1)}초 유지 → 고정`);
+      } else {
+        const t = await speak(tk);
+        if (mode === 'gesture+voice') {
+          log(`결합: ‘이거’ ${t.toFixed(2)}초 ±${opts.pair}초 안의 손끝 → 박스 ${i + 1}`);
+        } else {
+          b.candidate = true;
+          setTarget(`박스 ${i + 1} · 다음 정리 대상`, b.score);
+          log(`음성만: 다음 정리 대상 박스 ${i + 1}`);
+        }
+      }
+
+      b.candidate = false; b.locked = true;
+      setState('locked');
+      setTarget(`박스 ${i + 1} · 고정됨`, b.score);
+      showBanner('치울 대상 고정 · 정리 시작', 'lock', 1500);
+      log(`대상 고정: 박스 ${i + 1} · 윤곽 빛내기 (BEN3)`, 'lock');
+      await wait(900, tk);
+      $('#bubble').setAttribute('opacity', 0);
+      if (mode !== 'voice') await handLeave(b, tk);
+
+      setState('running');
+      log('정리 동작 실행 (--on-start)');
+      await tween(1100, (e) => { arm.x = lerp(HOME.x, b.x, e); arm.y = lerp(HOME.y, b.y, e) - Math.sin(Math.PI * e) * 20; }, tk);
+      await tween(260, (e) => { arm.open = 1 - e; }, tk);
+      b.held = true;
+      await tween(240, (e) => { b.lift = e; }, tk);
+      setTarget(`박스 ${i + 1} · 트레이로 옮기는 중`, b.score);
+      const slot = freeSlot(), sx = b.x, sy = b.y, sr = b.r;
+      await tween(1400, (e) => {
+        arm.x = lerp(sx, slot.x, e); arm.y = lerp(sy, slot.y, e) - Math.sin(Math.PI * e) * 40;
+        b.x = arm.x; b.y = arm.y; b.r = lerp(sr, slot.r, e);
+      }, tk);
+      await tween(240, (e) => { b.lift = 1 - e; }, tk);
+      await tween(220, (e) => { arm.open = e; }, tk);
+      b.held = false; b.inTray = true; b.locked = false;
+      updateCounts();
+      log(`박스 ${i + 1} 트레이에 담음 · 남은 박스 ${outside()}개`);
+      setTarget('없음');
+      const ax = arm.x, ay = arm.y;
+      await tween(900, (e) => { arm.x = lerp(ax, HOME.x, e); arm.y = lerp(ay, HOME.y, e); }, tk);
+
+      if (outside() === 0) {
+        setState('done');
+        showBanner('정리 완료', 'done', 2000);
+        log('정리 완료: 트레이 밖 박스 0개', 'done');
+        await wait(2000, tk);
+      }
+      busy = false;
+      setState('idle');
+      return true;
+    } catch (err) {
+      if (err !== CANCEL) throw err;
+      return false;
+    }
+  }
+
+  async function runAll() {
+    if (busy) return;
+    for (const b of boxes) {
+      if (b.inTray) continue;
+      const ok = await command(b.i);
+      if (!ok) break;
+      await new Promise((r) => setTimeout(r, 300 / opts.speed));
+    }
+  }
+
+  async function stop() {
+    if (!busy || state === 'stopped') return;
+    const tk = ++runToken;
+    boxes.forEach((b) => {
+      if (b.held) {
+        b.held = false; b.lift = 0;
+        b.inTray = b.x > TRAY.x && b.x < TRAY.x + TRAY.w && b.y > TRAY.y && b.y < TRAY.y + TRAY.h;
+      }
+      b.locked = false; b.candidate = false;
+    });
+    updateCounts();
+    ray.vis = 0; ring.vis = 0; hand.vis = 0;
+    $('#bubble').setAttribute('opacity', 0);
+    setPose('palm');
+    setTarget('없음');
+    setState('stopped');
+    showBanner('정지', 'stop', 1600);
+    log('손: 손바닥 → 정지 (SIGINT)', 'stop');
+    try {
+      await tween(300, (e) => { hand.palm = e; arm.open = Math.max(arm.open, e); }, tk);
+      await wait(1300, tk);
+      await tween(300, (e) => { hand.palm = 1 - e; }, tk);
+      setPose('none');
+      const ax = arm.x, ay = arm.y;
+      await tween(800, (e) => { arm.x = lerp(ax, HOME.x, e); arm.y = lerp(ay, HOME.y, e); }, tk);
+      busy = false;
+      setState('idle');
+    } catch (err) { if (err !== CANCEL) throw err; }
+  }
+
+  function reset() {
+    runToken++;
+    busy = false;
+    makeBoxes();
+    Object.assign(arm, { x: HOME.x, y: HOME.y, open: 1 });
+    Object.assign(hand, { vis: 0, palm: 0 });
+    ray.vis = 0; ring.vis = 0; banner.until = 0; speaking = false;
+    voiceLine = '(대기 중)';
+    $('#bubble').setAttribute('opacity', 0);
+    setPose('none'); setTarget('없음'); setWords(null);
+    $('#asrStatus').textContent = '대기 중';
+    updateCounts();
+    setState('idle');
+  }
+
+  function nextBox() { const b = boxes.find((x) => !x.inTray); return b ? b.i : -1; }
+
+  // ---- per-frame drawing ----
+  let waveCols = null, waveColsAt = 0;
+  const wave = $('#wave'), wctx = wave.getContext('2d');
+  const levels = new Array(48).fill(0.05);
+  function drawWave(now) {
+    if (!waveCols || now - waveColsAt > 1000) {
+      const cs = getComputedStyle(document.documentElement);
+      waveCols = { on: cs.getPropertyValue('--accent').trim(), off: cs.getPropertyValue('--line').trim() };
+      waveColsAt = now;
+    }
+    levels.shift();
+    levels.push(speaking ? 0.25 + Math.random() * 0.75 : 0.04 + Math.random() * 0.05);
+    const W = wave.width, H = wave.height, bw = W / levels.length;
+    wctx.clearRect(0, 0, W, H);
+    wctx.fillStyle = speaking ? waveCols.on : waveCols.off;
+    levels.forEach((v, k) => { const h = Math.max(4, v * H); wctx.fillRect(k * bw + 2, (H - h) / 2, bw - 4, h); });
+  }
+
+  function render(now) {
+    const pulse = reduce ? 1 : 0.6 + 0.4 * Math.sin(now / 170);
+    boxes.forEach((b) => {
+      const s = 1 + b.lift * 0.1;
+      b.g.setAttribute('transform', `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${b.r.toFixed(1)}) scale(${s.toFixed(3)})`);
+      b.glow.setAttribute('opacity', (b.locked || b.candidate) && opts.glow ? (b.locked ? pulse : 0.55) : 0);
+      b.glow.style.stroke = b.locked ? 'var(--det-lock)' : 'var(--det-cand)';
+      b.cand.setAttribute('opacity', b.candidate && !b.locked ? 1 : 0);
+      const col = b.locked || b.inTray ? 'var(--det-lock)' : b.candidate ? 'var(--det-cand)' : 'var(--det-box)';
+      b.dg.style.display = opts.det && !b.held ? '' : 'none';
+      b.rect.setAttribute('x', b.x - 60); b.rect.setAttribute('y', b.y - 50);
+      b.rect.style.stroke = col;
+      const label = b.locked ? `고정 · 박스 ${b.i + 1}` : b.candidate ? `가리킨 박스 ${b.i + 1}` : `박스 ${b.i + 1} ${b.score.toFixed(2)}`;
+      if (b.ltx.textContent !== label) b.ltx.textContent = label;
+      const lw = label.length * 9 + 22;
+      b.lbg.setAttribute('x', b.x - 60); b.lbg.setAttribute('y', b.y - 72); b.lbg.setAttribute('width', lw);
+      b.lbg.style.fill = col;
+      b.ltx.setAttribute('x', b.x - 53); b.ltx.setAttribute('y', b.y - 56);
+    });
+    $('#detTray').style.display = opts.det ? '' : 'none';
+    const tl = `트레이 · 담긴 박스 ${inside()}개`;
+    if ($('#trayLabel').textContent !== tl) $('#trayLabel').textContent = tl;
+
+    drawArm();
+
+    const hp = $('#handPoint');
+    hp.setAttribute('opacity', hand.vis);
+    hp.setAttribute('transform', `translate(${hand.x.toFixed(1)} ${hand.y.toFixed(1)}) rotate(${hand.ang.toFixed(1)})`);
+    $('#handPalm').setAttribute('opacity', hand.palm);
+    $('#palmInner').setAttribute('transform', `scale(${(0.7 + 0.3 * hand.palm).toFixed(3)})`);
+
+    const r = $('#ray');
+    r.setAttribute('opacity', ray.vis);
+    r.setAttribute('x1', ray.x1); r.setAttribute('y1', ray.y1); r.setAttribute('x2', ray.x2); r.setAttribute('y2', ray.y2);
+    if (!reduce) r.setAttribute('stroke-dashoffset', (-now / 30) % 42);
+
+    const rg = $('#ring'), C = 2 * Math.PI * 70;
+    rg.setAttribute('opacity', ring.vis);
+    rg.setAttribute('cx', ring.x); rg.setAttribute('cy', ring.y);
+    rg.setAttribute('stroke-dasharray', `${C * ring.p} ${C}`);
+    rg.setAttribute('transform', `rotate(-90 ${ring.x} ${ring.y})`);
+
+    const h1 = `남은 박스 ${outside()}개 · 트레이 안 ${inside()}개`;
+    const h2 = `상태: ${STATE_KO[state]} · 손: ${POSE_KO[hand.pose]} · 트리거: ${MODE_KO[opts.mode]}`;
+    const h3 = `음성: ${voiceLine}`;
+    if ($('#hud1').textContent !== h1) $('#hud1').textContent = h1;
+    if ($('#hud2').textContent !== h2) {
+      $('#hud2').textContent = h2;
+      const w = Math.max($('#hud1').getComputedTextLength(), $('#hud2').getComputedTextLength()) + 30;
+      $('#hudBg').setAttribute('width', Math.max(220, w));
+    }
+    if ($('#hud3').textContent !== h3) $('#hud3').textContent = h3;
+
+    $('#banner').setAttribute('opacity', now < banner.until ? 1 : 0);
+    drawWave(now);
+    requestAnimationFrame(render);
+  }
+
+  // ---- controls ----
+  $('#btnCmd').addEventListener('click', () => { const i = nextBox(); if (i >= 0) command(i); });
+  $('#btnAll').addEventListener('click', runAll);
+  $('#btnStop').addEventListener('click', stop);
+  $('#btnReset').addEventListener('click', () => { reset(); log('처음 상태로 되돌림'); });
+
+  // ---- tabs ----
+  const TABS = ['live', 'video', 'system', 'options'];
+  function showTab(name) {
+    if (!TABS.includes(name)) name = 'live';
+    TABS.forEach((t) => {
+      $('#view-' + t).hidden = t !== name;
+      $('#tab-btn-' + t).setAttribute('aria-selected', t === name ? 'true' : 'false');
+    });
+    if (name !== 'video') document.querySelectorAll('video').forEach((v) => v.pause());
+    try { history.replaceState(null, '', '#' + name); } catch (e) {}
+  }
+  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // ---- options form ----
+  function cli() {
+    return `.venv/bin/python point_tidy.py --source 0 \\\n  --trigger ${opts.mode} --hold ${opts.hold} --pair-window ${opts.pair}`;
+  }
+  function syncOpts() {
+    document.querySelectorAll('input[name="mode"]').forEach((r) => { r.checked = r.value === opts.mode; });
+    $('#hold').value = opts.hold; $('#holdVal').textContent = `${Number(opts.hold).toFixed(1)}초`;
+    $('#pair').value = opts.pair; $('#pairVal').textContent = `±${opts.pair}초`;
+    $('#speed').value = String(opts.speed);
+    $('#optGlow').checked = opts.glow; $('#optDet').checked = opts.det;
+    $('#cli').textContent = cli();
+  }
+  $('#optForm').addEventListener('input', () => {
+    const m = document.querySelector('input[name="mode"]:checked');
+    opts.mode = m ? m.value : opts.mode;
+    opts.hold = Number($('#hold').value);
+    opts.pair = Number($('#pair').value);
+    opts.speed = Number($('#speed').value) || 1;
+    opts.glow = $('#optGlow').checked;
+    opts.det = $('#optDet').checked;
+    saveOpts(); syncOpts();
+  });
+  $('#btnCopy').addEventListener('click', () => {
+    const text = cli().replace(' \\\n  ', ' ');
+    const msg = $('#copyMsg');
+    const fallback = () => {
+      const range = document.createRange(); range.selectNodeContents($('#cli'));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      msg.textContent = '선택했습니다. Ctrl+C로 복사하세요.';
+    };
+    try {
+      navigator.clipboard.writeText(text).then(() => { msg.textContent = '복사했습니다.'; }, fallback);
+    } catch (e) { fallback(); }
+  });
+
+  // ---- start ----
+  syncOpts();
+  reset();
+  log('시뮬레이션 준비 · 박스 3개, 트레이 1개 검출');
+  showTab((location.hash || '#live').slice(1));
+  requestAnimationFrame(render);
+  setTimeout(() => { if (!busy && state === 'idle' && !$('#view-live').hidden) command(0); }, 1200);
+})();
+</script>
