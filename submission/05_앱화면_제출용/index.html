@@ -46,6 +46,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
 h1, h2, h3, p { margin: 0; }
 h2 { font-size: 22px; font-weight: 900; letter-spacing: -0.3px; text-wrap: balance; }
@@ -133,6 +134,46 @@ main { padding-block: 20px 48px; }
 .log .k-stop span { color: var(--stop); }
 .log .k-done span { color: var(--ok); }
 
+/* camera tab */
+.cam-head { display: flex; flex-direction: column; gap: 6px; }
+.lead { color: var(--muted); max-width: 70ch; }
+.cam-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .cam-grid { grid-template-columns: minmax(0, 1fr); } }
+.howto { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.howto li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+.howto .no { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-weight: 900; }
+.howto b { font-size: 16px; }
+.howto p { color: var(--muted); font-size: 14px; }
+kbd { font-family: var(--f-mono); font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--surface2); }
+.cam-off { height: 150px; background: var(--stage-bg); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--stage-fg); font-size: 13px; }
+.cam-off .lens { width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--table-line); box-shadow: inset 0 0 0 8px var(--table); }
+.vocab { display: flex; flex-direction: column; gap: 8px; }
+.vocab > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.vocab .hint { width: 52px; }
+.vocab .chip.word { font-family: var(--f-body); font-size: 13px; color: var(--fg); background: none; }
+.word.place, .chip.place { border-color: var(--det-tray); }
+.examples { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.ex { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; align-items: start; }
+@media (max-width: 860px) { .ex { grid-template-columns: minmax(0, 1fr); } }
+.ex-media video { width: 100%; display: block; border-radius: 10px; background: var(--stage-bg); }
+.ex-media.tall video { max-height: 560px; }
+.ex-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ex-body h3 { font-size: 18px; }
+.meta { color: var(--muted); font-size: 12px; }
+.badge { align-self: flex-start; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
+.badge.live { background: var(--accent); color: var(--accent-fg); }
+.badge.rec { background: var(--surface2); color: var(--fg); }
+.tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-left: 2px solid var(--line); margin-left: 6px; }
+.tl li { position: relative; }
+.tl li::before { content: ""; position: absolute; left: -7px; top: 14px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); }
+.tl li.hit::before { background: var(--ok); border-color: var(--ok); }
+.tl li.stop::before { background: var(--stop); border-color: var(--stop); }
+.tl button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; width: 100%; padding: 8px 10px 8px 16px; border-radius: 8px; }
+.tl button:hover { background: var(--surface2); }
+.tl button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.tl time { font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
+.tl li.hit span { font-weight: 700; }
+
 /* video tab */
 .videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
 .vcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -181,11 +222,12 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
   <div class="wrap bar-inner">
     <div class="brand">
       <span class="logo" aria-hidden="true"></span>
-      <div><b>Point-to-Tidy</b><small>가리키고 “이거 치워줘” 하면 로봇이 치웁니다</small></div>
+      <div><b>Point-to-Tidy</b><small>가리키고 “이거 여기다 담아줘” 하면 로봇이 담습니다</small></div>
       <span class="sub">제출용</span>
     </div>
     <nav class="tabs" role="tablist" aria-label="화면">
       <button role="tab" id="tab-btn-live" data-tab="live" aria-selected="true">시연</button>
+      <button role="tab" id="tab-btn-camera" data-tab="camera" aria-selected="false">카메라로 지시하기</button>
       <button role="tab" id="tab-btn-video" data-tab="video" aria-selected="false">결과 영상</button>
       <button role="tab" id="tab-btn-system" data-tab="system" aria-selected="false">구성</button>
       <button role="tab" id="tab-btn-options" data-tab="options" aria-selected="false">설정</button>
@@ -274,12 +316,12 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
             </g>
 
             <g id="bubble" class="fade" opacity="0">
-              <path d="M672 566 L650 594 L708 566 Z" fill="#FFFFFF"/>
-              <rect x="640" y="496" width="292" height="72" rx="22" fill="#FFFFFF"/>
-              <circle cx="678" cy="532" r="18" fill="#5B3FD1"/>
-              <rect x="672" y="519" width="12" height="20" rx="6" fill="#FFFFFF"/>
-              <path d="M667 532 a11 11 0 0 0 22 0 M678 543 v6" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
-              <text id="bubbleTx" x="708" y="542" font-size="27" font-weight="900" fill="#16182B"></text>
+              <path d="M632 566 L610 594 L668 566 Z" fill="#FFFFFF"/>
+              <rect x="596" y="496" width="348" height="72" rx="22" fill="#FFFFFF"/>
+              <circle cx="634" cy="532" r="18" fill="#5B3FD1"/>
+              <rect x="628" y="519" width="12" height="20" rx="6" fill="#FFFFFF"/>
+              <path d="M623 532 a11 11 0 0 0 22 0 M634 543 v6" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+              <text id="bubbleTx" x="664" y="542" font-size="27" font-weight="900" fill="#16182B"></text>
             </g>
 
             <g id="hud">
@@ -340,19 +382,85 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
     </div>
   </section>
 
+  <!-- 카메라로 지시하기 -->
+  <section class="view" id="view-camera" role="tabpanel" aria-labelledby="tab-btn-camera" hidden>
+    <div class="cam-head">
+      <h2>카메라 켜서 동작 지시하기</h2>
+      <p class="lead">카메라에 박스와 트레이가 함께 보이게 두고, 박스를 가리키며 말하면 됩니다. 인식은 이 컴퓨터에서 실행하는 프로그램이 맡고, 이 화면은 순서와 예시를 보여 줍니다.</p>
+    </div>
+
+    <div class="cam-grid">
+      <ol class="howto">
+        <li><span class="no">1</span><div><b>카메라 켜기</b><p>오른쪽 명령을 터미널에서 실행합니다. 모델을 불러오는 데 20초쯤 걸리고, “준비 완료”가 뜨면 시작합니다.</p></div></li>
+        <li><span class="no">2</span><div><b>박스와 트레이 보이게 두기</b><p>박스는 회색 상자, 트레이는 하늘색 상자로 잡힙니다.</p></div></li>
+        <li><span class="no">3</span><div><b>가리키며 “이거 (여기다) 담아줘”</b><p>‘이거’를 말할 때 박스를, ‘여기다’를 말할 때 트레이를 가리킵니다. 말과 손짓이 ±1.5초 안에 맞으면 대상이 고정되고 윤곽이 빛납니다.</p></div></li>
+        <li><span class="no">4</span><div><b>멈추려면 손바닥</b><p>손바닥을 펴면 “정지”. 인식이 잘 안 되면 <kbd>s</kbd>로 수동 시작, <kbd>r</kbd>로 초기화, <kbd>q</kbd>로 끝냅니다.</p></div></li>
+      </ol>
+
+      <div class="panel launch">
+        <h3>카메라 켜기</h3>
+        <div class="cam-off" aria-hidden="true">
+          <span class="lens"></span>
+          <span>카메라 화면은 실행한 프로그램 창에 뜹니다</span>
+        </div>
+        <pre class="cli" id="camCli">.venv/bin/python point_tidy.py --source 0 --save live_trigger.mp4</pre>
+        <div><button class="btn primary" type="button" id="btnCamCopy">실행 명령 복사</button> <span class="hint" id="camCopyMsg"></span></div>
+        <h3>알아듣는 말</h3>
+        <div class="vocab">
+          <div><span class="hint">명령</span><span class="chip word verb">담아</span><span class="chip word verb">넣어</span><span class="chip word verb">치워</span></div>
+          <div><span class="hint">대상</span><span class="chip word deixis">이거</span><span class="chip word deixis">이것</span><span class="chip word deixis">요거</span><span class="chip word deixis">저거</span></div>
+          <div><span class="hint">담을 곳</span><span class="chip word place">여기</span><span class="chip word place">저기</span><span class="chip word place">거기</span></div>
+        </div>
+      </div>
+    </div>
+
+    <h2>예시 자료</h2>
+    <div class="examples">
+      <article class="ex">
+        <div class="ex-media"><video id="exLive" controls muted playsinline preload="metadata">
+          <source src="media/webcam_live.mp4" type="video/mp4">
+          <source src="../03_결과데모_제출용/결과데모_웹캠실시간_손짓음성트리거.mp4" type="video/mp4">
+        </video></div>
+        <div class="ex-body">
+          <span class="badge live">실시간 웹캠</span>
+          <h3>웹캠 앞에서 “이거 담아줘”</h3>
+          <p class="meta mono">640×480 · 22초 · 소리 없음 (받아쓴 말은 화면 위쪽 “음성:” 줄)</p>
+          <ol class="tl" data-video="exLive">
+            <li><button type="button" data-t="2"><time>0:02</time><span>“이거 담아줘” · 그 순간 가리킨 박스가 없어 무시</span></button></li>
+            <li><button type="button" data-t="6"><time>0:06</time><span>“이거 담아도” · 다시 무시</span></button></li>
+            <li><button type="button" data-t="9"><time>0:09</time><span>트레이 옆 박스를 가리킴 · 노란 윤곽</span></button></li>
+            <li class="hit"><button type="button" data-t="13"><time>0:13</time><span>“이거 담아줘” + 가리키기 → 대상 고정</span></button></li>
+            <li class="stop"><button type="button" data-t="20"><time>0:20</time><span>손바닥 → 정지</span></button></li>
+          </ol>
+        </div>
+      </article>
+
+      <article class="ex">
+        <div class="ex-media tall"><video id="exPhone" controls playsinline preload="metadata">
+          <source src="media/pointing_example.mp4" type="video/mp4">
+          <source src="../03_결과데모_제출용/결과데모_휴대폰_이거여기다담아줘.mp4" type="video/mp4">
+        </video></div>
+        <div class="ex-body">
+          <span class="badge rec">녹화 영상에 인식</span>
+          <h3>위에서 찍은 휴대폰 영상 “이거 여기다 담아줘”</h3>
+          <p class="meta mono">1080×1920 · 5.5초 + 마지막 장면 2.5초 정지 · 소리 있음</p>
+          <ol class="tl" data-video="exPhone">
+            <li><button type="button" data-t="0.4"><time>0:00</time><span>첫 번째 “이거 여기다 담아줘” · 손가락만 보여 손 인식이 안 돼 무시</span></button></li>
+            <li><button type="button" data-t="3.3"><time>0:03.4</time><span>‘이거’ · 트레이 오른쪽 위 박스를 가리킴</span></button></li>
+            <li><button type="button" data-t="3.9"><time>0:03.8</time><span>‘여기다’ · 트레이를 가리킴 → 담을 곳</span></button></li>
+            <li class="hit"><button type="button" data-t="5.1"><time>0:05.0</time><span>대상 고정 · 트레이에 “여기 · 담을 곳” 표시</span></button></li>
+          </ol>
+          <p class="hint">영상 파일의 소리를 받아써서 실시간과 같은 규칙으로 판단했습니다. 박스 수는 끝부분에서 3개로 잘못 세는 프레임이 있습니다.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
   <!-- 결과 영상 -->
   <section class="view" id="view-video" role="tabpanel" aria-labelledby="tab-btn-video" hidden>
     <h2>결과 영상</h2>
-    <p class="notice">③은 웹캠 실시간 실행을 그대로 녹화한 화면입니다. ①②는 녹화 영상에 프로그램의 인식 결과를 덧씌운 화면이고, 영상 속 로봇은 손짓·음성 트리거로 움직인 것이 아닙니다.</p>
+    <p class="notice">로봇이 박스를 치우는 영상에 프로그램의 인식 결과를 덧씌운 화면입니다. 영상 속 로봇은 손짓·음성 트리거로 움직인 것이 아닙니다. 손짓과 음성으로 지시하는 예시는 “카메라로 지시하기” 탭에 있습니다.</p>
     <div class="videos">
-      <div class="vcard">
-        <b>③ 웹캠 실시간 손짓 · 음성 트리거 · 22초</b>
-        <video id="vid3" controls muted playsinline preload="metadata">
-          <source src="media/webcam_live.mp4" type="video/mp4">
-          <source src="../03_결과데모_제출용/결과데모_웹캠실시간_손짓음성트리거.mp4" type="video/mp4">
-        </video>
-        <p>박스를 가리키고 “이거 담아줘”라고 말하자 대상이 고정되고(14초), 손바닥을 펴자 정지했습니다(20초). 처음 두 번은 말하는 순간 박스를 가리키지 않아 무시됐습니다. 영상에는 소리가 없고, 받아쓴 말은 화면 위쪽 “음성:” 줄에 나옵니다.</p>
-      </div>
       <div class="vcard">
         <b>① 로봇 정리 영상 · 49초</b>
         <video id="vid1" controls muted playsinline preload="metadata">
@@ -377,15 +485,15 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
     <h2>어떻게 동작하나요</h2>
     <div class="flow">
       <div class="step"><span class="n">1 입력</span><b>웹캠 · 마이크</b><p>또는 녹화 영상 파일</p></div>
-      <div class="step"><span class="n">2 인식</span><b>손 · 음성 · 박스</b><p>가리키기/손바닥, “이거 치워줘”와 단어별 시각, 박스·트레이 위치, 박스 윤곽</p></div>
-      <div class="step"><span class="n">3 판단</span><b>대상 고정</b><p>‘이거’를 말한 시각 ±1.5초 안에 손끝이 가리킨 박스를 고정합니다. 손바닥이면 멈춥니다.</p></div>
+      <div class="step"><span class="n">2 인식</span><b>손 · 음성 · 박스</b><p>가리키기/손바닥, “이거 여기다 담아줘”와 단어별 시각, 박스·트레이 위치, 박스 윤곽</p></div>
+      <div class="step"><span class="n">3 판단</span><b>대상 고정</b><p>‘이거’를 말한 시각 ±1.5초 안에 손끝이 가리킨 박스를 고정하고, ‘여기’ 때 가리킨 트레이를 담을 곳으로 표시합니다. 손바닥이면 멈춥니다.</p></div>
       <div class="step"><span class="n">4 출력</span><b>윤곽 · 실행</b><p>빛나는 윤곽, 정리 동작 실행(--on-start), 트레이 안 개수와 “정리 완료”</p></div>
     </div>
     <div class="tablewrap">
       <table>
         <tr><th style="width: 18%">역할</th><th style="width: 40%">모델</th><th>하는 일</th></tr>
         <tr><td>손 모양</td><td class="mono">MediaPipe Gesture Recognizer</td><td>가리키기·손바닥 판별, 손끝 위치와 방향</td></tr>
-        <tr><td>음성</td><td class="mono">CohereLabs/cohere-transcribe-2.0-nano</td><td>한국어 받아쓰기와 단어별 시각. “치워” + “이거”를 찾습니다</td></tr>
+        <tr><td>음성</td><td class="mono">CohereLabs/cohere-transcribe-2.0-nano</td><td>한국어 받아쓰기와 단어별 시각. “담아/치워” + “이거” + “여기”를 찾습니다. 영상 파일은 그 소리를 받아씁니다</td></tr>
         <tr><td>박스·트레이</td><td class="mono">IDEA-Research/grounding-dino-tiny</td><td>“a small cardboard box.”, 트레이 문구로 위치 찾기</td></tr>
         <tr><td>윤곽</td><td class="mono">PramaLLC/BEN3</td><td>대상 박스의 윤곽을 따서 빛나게 그리기</td></tr>
       </table>
@@ -398,6 +506,7 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
           <li>트레이 안 개수와 “정리 완료” 배너</li>
           <li>음성 모델의 단어별 시각, 명령어 찾기 규칙</li>
           <li>웹캠 실시간: 가리키며 “이거 담아줘” → 대상 고정, 손바닥 → 정지 (1회)</li>
+          <li>휴대폰 영상: “이거 여기다 담아줘” → 박스 고정 + 트레이를 담을 곳으로 표시</li>
         </ul>
       </div>
       <div class="panel">
@@ -489,7 +598,7 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
   const hand = { vis: 0, x: 0, y: 0, ang: 0, palm: 0, pose: 'none' };
   const ray = { vis: 0, x1: 0, y1: 0, x2: 0, y2: 0 };
   const ring = { vis: 0, x: 0, y: 0, p: 0 };
-  let state = 'idle', runToken = 0, busy = false, speaking = false;
+  let state = 'idle', runToken = 0, busy = false, speaking = false, trayDest = false;
   let banner = { text: '', kind: 'lock', until: 0 };
   let voiceLine = '(대기 중)';
   const t0 = performance.now();
@@ -665,23 +774,33 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
     setPose('point');
     Object.assign(ray, { vis: 1, x1: h.tip.x + h.vx * 6, y1: h.tip.y + h.vy * 6, x2: b.x - h.vx * 54, y2: b.y - h.vy * 54 });
   }
-  async function handLeave(b, tk) {
-    const h = handGeometry(b);
+  async function handLeave(tk) {
+    const a = hand.ang * Math.PI / 180, vx = Math.cos(a), vy = Math.sin(a), sx = hand.x, sy = hand.y;
     ray.vis = 0;
     await tween(550, (e) => {
-      hand.x = lerp(h.tip.x, h.tip.x - h.vx * 460, e);
-      hand.y = lerp(h.tip.y, h.tip.y - h.vy * 460, e);
+      hand.x = lerp(sx, sx - vx * 460, e);
+      hand.y = lerp(sy, sy - vy * 460, e);
       hand.vis = 1 - e;
     }, tk);
     setPose('none');
   }
+  // '여기다'를 말하는 동안 손끝을 트레이로 옮긴다.
+  async function handToTray(tk) {
+    const T = { x: TRAY.x + TRAY.w * 0.45, y: TRAY.y + TRAY.h * 0.55 };
+    const h = handGeometry(T), sx = hand.x, sy = hand.y, sa = hand.ang;
+    await tween(420, (e) => {
+      hand.x = lerp(sx, h.tip.x, e); hand.y = lerp(sy, h.tip.y, e); hand.ang = lerp(sa, h.ang, e);
+    }, tk);
+    Object.assign(ray, { vis: 1, x1: h.tip.x + h.vx * 6, y1: h.tip.y + h.vy * 6, x2: T.x - h.vx * 40, y2: T.y - h.vy * 40 });
+  }
 
   // ---- voice ----
-  async function speak(tk) {
+  async function speak(tk, withHand) {
     const jitter = () => (Math.random() - 0.5) * 0.06;
     const words = [
       { w: '이거', s: 0.42 + jitter(), e: 0.61, k: 'deixis' },
-      { w: '치워줘', s: 0.66 + jitter(), e: 1.08, k: 'verb' },
+      { w: '여기다', s: 0.70 + jitter(), e: 1.02, k: 'place' },
+      { w: '담아줘', s: 1.06 + jitter(), e: 1.48, k: 'verb' },
     ];
     $('#bubbleTx').textContent = '';
     $('#bubble').setAttribute('opacity', 1);
@@ -689,17 +808,20 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
     speaking = true;
     await wait(380, tk);
     $('#bubbleTx').textContent = '이거';
+    await wait(260, tk);
+    if (withHand) await handToTray(tk);
+    $('#bubbleTx').textContent = '이거 여기다';
     await wait(320, tk);
-    $('#bubbleTx').textContent = '이거 치워줘';
+    $('#bubbleTx').textContent = '이거 여기다 담아줘';
     await wait(460, tk);
     speaking = false;
     $('#asrStatus').textContent = '받아쓰는 중…';
     voiceLine = '(받아쓰는 중)';
     await wait(650, tk);
     setWords(words);
-    $('#asrStatus').textContent = '“치워” + 지시어 “이거” 찾음';
-    voiceLine = '이거 치워줘';
-    log(`음성: “이거 치워줘” · ‘이거’ ${words[0].s.toFixed(2)}초`);
+    $('#asrStatus').textContent = '“담아” + 대상 “이거” + 담을 곳 “여기다”';
+    voiceLine = '이거 여기다 담아줘';
+    log(`음성: “이거 여기다 담아줘” · ‘이거’ ${words[0].s.toFixed(2)}초 · ‘여기다’ ${words[1].s.toFixed(2)}초`);
     return words[0].s;
   }
 
@@ -731,9 +853,11 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
         ring.vis = 0;
         log(`손짓 ${opts.hold.toFixed(1)}초 유지 → 고정`);
       } else {
-        const t = await speak(tk);
+        const t = await speak(tk, mode === 'gesture+voice');
         if (mode === 'gesture+voice') {
           log(`결합: ‘이거’ ${t.toFixed(2)}초 ±${opts.pair}초 안의 손끝 → 박스 ${i + 1}`);
+          trayDest = true;
+          log('결합: ‘여기다’ 때 손끝 → 트레이 (담을 곳)');
         } else {
           b.candidate = true;
           setTarget(`박스 ${i + 1} · 다음 정리 대상`, b.score);
@@ -748,7 +872,7 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
       log(`대상 고정: 박스 ${i + 1} · 윤곽 빛내기 (BEN3)`, 'lock');
       await wait(900, tk);
       $('#bubble').setAttribute('opacity', 0);
-      if (mode !== 'voice') await handLeave(b, tk);
+      if (mode !== 'voice') await handLeave(tk);
 
       setState('running');
       log('정리 동작 실행 (--on-start)');
@@ -764,7 +888,7 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
       }, tk);
       await tween(240, (e) => { b.lift = 1 - e; }, tk);
       await tween(220, (e) => { arm.open = e; }, tk);
-      b.held = false; b.inTray = true; b.locked = false;
+      b.held = false; b.inTray = true; b.locked = false; trayDest = false;
       updateCounts();
       log(`박스 ${i + 1} 트레이에 담음 · 남은 박스 ${outside()}개`);
       setTarget('없음');
@@ -807,7 +931,7 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
       b.locked = false; b.candidate = false;
     });
     updateCounts();
-    ray.vis = 0; ring.vis = 0; hand.vis = 0;
+    ray.vis = 0; ring.vis = 0; hand.vis = 0; trayDest = false;
     $('#bubble').setAttribute('opacity', 0);
     setPose('palm');
     setTarget('없음');
@@ -832,7 +956,7 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
     makeBoxes();
     Object.assign(arm, { x: HOME.x, y: HOME.y, open: 1 });
     Object.assign(hand, { vis: 0, palm: 0 });
-    ray.vis = 0; ring.vis = 0; banner.until = 0; speaking = false;
+    ray.vis = 0; ring.vis = 0; banner.until = 0; speaking = false; trayDest = false;
     voiceLine = '(대기 중)';
     $('#bubble').setAttribute('opacity', 0);
     setPose('none'); setTarget('없음'); setWords(null);
@@ -844,6 +968,7 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
   function nextBox() { const b = boxes.find((x) => !x.inTray); return b ? b.i : -1; }
 
   // ---- per-frame drawing ----
+  const trayRect = document.querySelector('#detTray .detrect');
   let waveCols = null, waveColsAt = 0;
   const wave = $('#wave'), wctx = wave.getContext('2d');
   const levels = new Array(48).fill(0.05);
@@ -881,8 +1006,11 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
       b.ltx.setAttribute('x', b.x - 53); b.ltx.setAttribute('y', b.y - 56);
     });
     $('#detTray').style.display = opts.det ? '' : 'none';
-    const tl = `트레이 · 담긴 박스 ${inside()}개`;
+    const tl = trayDest ? '여기 · 담을 곳' : `트레이 · 담긴 박스 ${inside()}개`;
     if ($('#trayLabel').textContent !== tl) $('#trayLabel').textContent = tl;
+    const tc = trayDest ? 'var(--det-cand)' : 'var(--det-tray)';
+    trayRect.style.stroke = tc; trayRect.style.strokeWidth = trayDest ? 5 : 2; $('#trayLabelBg').style.fill = tc;
+    $('#trayLabelBg').setAttribute('width', trayDest ? 150 : 196);
 
     drawArm();
 
@@ -926,14 +1054,14 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
   $('#btnReset').addEventListener('click', () => { reset(); log('처음 상태로 되돌림'); });
 
   // ---- tabs ----
-  const TABS = ['live', 'video', 'system', 'options'];
+  const TABS = ['live', 'camera', 'video', 'system', 'options'];
   function showTab(name) {
     if (!TABS.includes(name)) name = 'live';
     TABS.forEach((t) => {
       $('#view-' + t).hidden = t !== name;
       $('#tab-btn-' + t).setAttribute('aria-selected', t === name ? 'true' : 'false');
     });
-    if (name !== 'video') document.querySelectorAll('video').forEach((v) => v.pause());
+    document.querySelectorAll('video').forEach((v) => { if (!v.closest('#view-' + name)) v.pause(); });
     try { history.replaceState(null, '', '#' + name); } catch (e) {}
   }
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -971,6 +1099,25 @@ pre.cli { margin: 0; font-family: var(--f-mono); font-size: 13px; background: va
     try {
       navigator.clipboard.writeText(text).then(() => { msg.textContent = '복사했습니다.'; }, fallback);
     } catch (e) { fallback(); }
+  });
+
+  // ---- camera tab ----
+  document.querySelectorAll('.tl').forEach((list) => {
+    const video = document.getElementById(list.dataset.video);
+    list.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      video.currentTime = Number(b.dataset.t);
+      const p = video.play(); if (p && p.catch) p.catch(() => {});
+    }));
+  });
+  $('#btnCamCopy').addEventListener('click', () => {
+    const msg = $('#camCopyMsg');
+    const fallback = () => {
+      const range = document.createRange(); range.selectNodeContents($('#camCli'));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      msg.textContent = '선택했습니다. Ctrl+C로 복사하세요.';
+    };
+    try { navigator.clipboard.writeText($('#camCli').textContent).then(() => { msg.textContent = '복사했습니다.'; }, fallback); }
+    catch (e) { fallback(); }
   });
 
   // ---- start ----

@@ -25,6 +25,7 @@ TEXT = {
     "voice_error": "음성 오류: {error}",
     "recorded": "녹화 영상에 인식 결과를 덧씌운 화면 (실시간 아님)",
     "tray": "트레이 · 담긴 박스 {n}개",
+    "place": "여기 · 담을 곳",
     "pointed": "가리킨 박스",
     "next": "다음 정리 대상",
     "banner_start": "치울 대상 고정 · START",

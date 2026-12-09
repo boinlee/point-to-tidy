@@ -87,9 +87,37 @@ def nms(boxes, thresh=0.4):
     return kept
 
 
-def in_tray(box, trays):
+def _luma(frame_rgb, x1, y1, x2, y2, hole=None):
+    h, w = frame_rgb.shape[:2]
+    x1, y1, x2, y2 = max(0, int(x1)), max(0, int(y1)), min(w, int(x2)), min(h, int(y2))
+    patch = frame_rgb[y1:y2, x1:x2].astype(np.float32).mean(axis=2)
+    if hole is not None:  # 박스 자체는 빼고 둘레만 본다.
+        mask = np.ones(patch.shape, bool)
+        hx1, hy1, hx2, hy2 = (int(v) for v in hole[:4])
+        mask[max(0, hy1 - y1):max(0, hy2 - y1), max(0, hx1 - x1):max(0, hx2 - x1)] = False
+        patch = patch[mask]
+    return float(np.median(patch)) if patch.size else None
+
+
+def in_tray(box, trays, frame_rgb=None):
+    """박스 중심이 트레이 상자 안이면 트레이 안. 프레임을 주면 박스 둘레가 트레이 바닥색인지도 본다.
+
+    비스듬히 놓인 트레이는 검출 상자 모서리에 바깥 책상이 들어가므로, 둘레가 트레이 가운데보다
+    훨씬 밝으면(흰 책상) 바깥으로 본다.
+    """
     cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    return any(t[0] <= cx <= t[2] and t[1] <= cy <= t[3] for t in trays)
+    for t in trays:
+        if not (t[0] <= cx <= t[2] and t[1] <= cy <= t[3]):
+            continue
+        if frame_rgb is None:
+            return True
+        bw, bh = box[2] - box[0], box[3] - box[1]
+        ring = _luma(frame_rgb, box[0] - bw * 0.3, box[1] - bh * 0.3, box[2] + bw * 0.3, box[3] + bh * 0.3, hole=box)
+        tw, th = t[2] - t[0], t[3] - t[1]
+        floor = _luma(frame_rgb, t[0] + tw * 0.3, t[1] + th * 0.3, t[2] - tw * 0.3, t[3] - th * 0.3)
+        if ring is None or floor is None or ring < floor + 45:
+            return True
+    return False
 
 
 def _is_brown(frame_rgb, box):

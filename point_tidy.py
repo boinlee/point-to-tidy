@@ -1,7 +1,8 @@
-"""가리키고 "이거 치워줘" → 대상 박스 윤곽이 빛나고 → 정리 동작 시작. 손바닥을 펴면 정지.
+"""가리키고 "이거 치워줘"(또는 "이거 여기다 담아줘") → 대상 박스 윤곽이 빛나고 → 정리 동작 시작. 손바닥을 펴면 정지.
 
 예)  .venv/bin/python point_tidy.py --source 0
      .venv/bin/python point_tidy.py --source 0 --on-start "bash run_policy.sh"
+     .venv/bin/python point_tidy.py --source 영상.mp4   # 영상 파일의 소리도 받아써서 같은 규칙으로 판단
 키:  q 종료 · r 초기화 · s 수동 시작(현재 후보 또는 가장 확실한 박스)
 """
 import argparse
@@ -18,7 +19,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from gesture import HandReader
-from highlight import BoxFinder, Outliner, draw_glow, in_tray, pick_target
+from highlight import BoxFinder, Outliner, draw_glow, in_tray, iou, pick_target
 from ui_config import COLORS, FONT, FONT_BANNER, FONT_SMALL, POSE_NAMES, STATE_NAMES, TEXT
 
 HERE = Path(__file__).parent
@@ -45,8 +46,9 @@ class Perception:
     def step(self, frame_rgb, frame_id, hand, locked):
         boxes, trays = self.finder.detect(frame_rgb)
         # 이미 트레이에 담긴 박스는 치울 대상에서 뺀다.
-        outside = [b for b in boxes if not in_tray(b, trays)]
-        inside = [b for b in boxes if in_tray(b, trays)]
+        flags = [in_tray(b, trays, frame_rgb) for b in boxes]
+        inside = [b for b, f in zip(boxes, flags) if f]
+        outside = [b for b, f in zip(boxes, flags) if not f]
         pointing = hand if hand is not None and hand["pose"] == "point" else None
         candidate = pick_target(outside, hand=pointing)
         if candidate is None and self.auto_target and outside and locked is None:
@@ -104,7 +106,8 @@ class Action:
 def draw_hud(frame_bgr, lines, banner=None, banner_color=(60, 255, 120), labels=None):
     img = Image.fromarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
     d = ImageDraw.Draw(img)
-    s = min(2.2, max(1.0, img.width / 640))  # 폰 세로 영상(1080px)에서도 읽히게 글자를 키운다.
+    # 폰 세로 영상(1080×1920)에서도 읽히게 글자를 키운다. 640×480 웹캠은 1배.
+    s = min(2.2, max(1.0, img.width / 640, img.height / 800))
     small, big = ImageFont.truetype(FONT, int(FONT_SMALL * s)), ImageFont.truetype(FONT, int(FONT_BANNER * s))
     y = 8 * s
     for text in lines:
@@ -150,27 +153,35 @@ def main():
     hands = HandReader(HERE / "models" / "gesture_recognizer.task")
     finder = BoxFinder(args.detector, box_prompt=args.box_prompt, tray_prompt=args.tray_prompt)
     perception = Perception(finder, Outliner(), auto_target=args.auto_target)
-    voice = None
+    voice, file_events = None, []
     if args.trigger != "gesture":
         from voice import VoiceTrigger
         voice = VoiceTrigger(device=args.mic)
-        voice.start()
+        if live:
+            voice.start()
+        else:
+            # 영상 파일: 소리를 미리 받아쓰고, 명령을 다 말한 영상 시각에 하나씩 내보낸다.
+            file_events = voice.events_from_file(args.source)
+            for e in file_events:
+                print(f"[음성] {e['said_at']:.2f}초 \"{e['text']}\"", flush=True)
     if live:
         threading.Thread(target=perception.loop, daemon=True).start()
     action = Action(args.on_start)
     writer = None
     print(TEXT["ready"], flush=True)
 
-    state, locked, state_since = "idle", None, time.time()
-    point_since, history, last_voice = None, [], None
+    # 시각: 라이브는 벽시계, 영상 파일은 영상 안의 시각(초). 음성 시각과 같은 기준이어야 짝을 맞출 수 있다.
+    clock = time.time if live else (lambda: frame_id / fps)
+    frame_id = 0
+    state, locked, state_since = "idle", None, clock()
+    point_since, history, tips, last_voice, place_tray = None, [], [], None, None
     counts = collections.deque(maxlen=9)  # (밖, 안) 개수. 팔에 가려 순간적으로 흔들리는 값을 중앙값으로 누른다.
     cleared_since, counted_id = None, -1
-    frame_id = 0
     while True:
         ok, frame = cap.read()
         if not ok:
             break
-        now = time.time()
+        now = clock()
         frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         stamp_ms = now * 1000 if live else frame_id * 1000.0 / fps
         hand = hands.read(frame_rgb, stamp_ms)
@@ -192,6 +203,13 @@ def main():
         if hand is not None and hand["pose"] == "point" and candidate is not None:
             history.append((now, candidate))
         history = [h for h in history if now - h[0] < 5.0]
+        # 손끝 위치 기록: '여기'를 말한 순간 손끝이 어느 트레이 위에 있었는지 찾는다.
+        if hand is not None and hand["pose"] == "point":
+            tips.append((now, hand["tip"]))
+        tips = [t for t in tips if now - t[0] < 5.0]
+        while file_events and file_events[0]["said_at"] <= now:
+            voice.last_text = file_events[0]["text"]
+            voice.events.put(file_events.pop(0))
         point_since = (point_since or now) if hand is not None and hand["pose"] == "point" else None
 
         # ---- 상태 전환 ----
@@ -201,34 +219,49 @@ def main():
             print(f"[START] {why} 대상={tuple(round(v) for v in box[:4])}", flush=True)
             action.start()
 
+        def place_of(event):
+            """'여기'를 말한 시각에 손끝이 올라가 있던 트레이. 없으면 None."""
+            if not event.get("place_t"):
+                return None
+            near = [t for t in tips if abs(t[0] - event["place_t"]) <= args.pair_window]
+            if not near:
+                return None
+            x, y = min(near, key=lambda t: abs(t[0] - event["place_t"]))[1]
+            return next((t for t in res["trays"] if t[0] <= x <= t[2] and t[1] <= y <= t[3]), None)
+
+        event = None
+        if voice is not None:
+            while not voice.events.empty():
+                event = voice.events.get()
+                last_voice = event
+        # 로봇 동작이 돌고 있지 않으면 새 음성 명령으로 대상을 바꿀 수 있다.
+        ready = state == "idle" or (event is not None and state == "running" and not action.running())
         if hand is not None and hand["pose"] == "palm" and state == "running":
             action.stop()
             state, state_since = "stopped", now
             print("[STOP] 손바닥", flush=True)
-        elif state == "idle":
-            event = None
-            if voice is not None:
-                while not voice.events.empty():
-                    event = voice.events.get()
-                    last_voice = event
-            if args.trigger == "gesture" and point_since and now - point_since >= args.hold and candidate:
+        elif ready:
+            if state == "idle" and args.trigger == "gesture" and point_since and now - point_since >= args.hold and candidate:
                 lock(candidate, "가리키기 유지")
             elif event is not None:
                 near = [h for h in history if abs(h[0] - event["t"]) <= args.pair_window]
                 if near:
                     best = min(near, key=lambda h: abs(h[0] - event["t"]))
+                    place_tray = place_of(event)
                     lock(best[1], f"음성 '{event['deixis'] or event['keyword']}' + 가리키기")
+                    if place_tray is not None:
+                        print(f"[담을 곳] 음성 '{event['place']}' + 가리키기 → 트레이", flush=True)
                 elif args.trigger == "voice" and len(res["boxes"]) == 1:
                     lock(res["boxes"][0], "음성 (박스 1개)")
                 else:
                     print(f"[무시] 음성은 들었지만 그 순간 가리킨 박스가 없음: {event['text']}", flush=True)
-        elif state == "running" and res["target"] is not None and in_tray(res["target"], res["trays"]):
+        elif state == "running" and res["target"] is not None and any(iou(res["target"], b) > 0.5 for b in res["inside"]):
             state, state_since = "done", now
             print("[DONE] 대상 박스가 트레이 안에 있음", flush=True)
         elif state == "running" and action.command and not action.running() and now - state_since > 1.0:
             state, state_since = "done", now
         if state in ("stopped", "done") and now - state_since > 2.5:
-            state, locked = "idle", None
+            state, locked, place_tray = "idle", None, None
         if state == "running" and res["target"] is not None:
             locked = res["target"]
 
@@ -238,8 +271,11 @@ def main():
         labels = []
         rect = lambda b, c, t: cv2.rectangle(view, (int(b[0]), int(b[1])), (int(b[2]), int(b[3])), c, t, cv2.LINE_AA)
         for t in res["trays"]:
-            rect(t, COLORS["tray"], lw * 2)
-            labels.append((TEXT["tray"].format(n=n_in), (t[0], t[1]), COLORS["tray"]))
+            # '여기'로 고른 트레이는 담을 곳 색으로 굵게 표시한다.
+            chosen = state == "running" and place_tray is not None and iou(t, place_tray) > 0.3
+            rect(t, COLORS["candidate"] if chosen else COLORS["tray"], lw * (4 if chosen else 2))
+            name = TEXT["place"] if chosen else TEXT["tray"].format(n=n_in)
+            labels.append((name, (t[0], t[1]), COLORS["candidate"] if chosen else COLORS["tray"]))
         for b in res["outside"]:
             rect(b, COLORS["box"], lw)
         for b in res["inside"]:
@@ -289,7 +325,7 @@ def main():
                 break
             if key == ord("r"):
                 action.stop()
-                state, locked, history = "idle", None, []
+                state, locked, history, place_tray = "idle", None, [], None
             if key == ord("s") and state == "idle":
                 pick = candidate or (max(res["outside"], key=lambda b: b[4]) if res["outside"] else None)
                 if pick is not None:
