@@ -40,6 +40,13 @@ cd /home/lerobot/Downloads/vision_task1/point_tidy_demo
 .venv/bin/python point_tidy.py --source pointing_example_src.mp4 --no-window --stride 2 --save out.mp4
 ```
 
+녹화 영상을 앱 화면처럼 그리기 (박스·트레이 인식, 상태, 개수). 검출은 JSON에 저장해 두고 그리기만 다시 할 수 있습니다:
+
+```bash
+.venv/bin/python app_view.py --source demo.mp4 --cache dets.json --stride 3 --detect-only
+.venv/bin/python app_view.py --source demo.mp4 --cache dets.json --save app_view.mp4
+```
+
 ## 시연 순서 (제안)
 
 1. **실시간 트리거 (웹캠):** 책상에 박스를 두고 `--source 0`으로 실행합니다. 가리키며 "이거 치워줘" → 박스 윤곽이 초록으로 빛나며 "치울 대상 고정" → 손바닥을 펴면 "정지". `--save live_trigger.mp4`로 녹화해 둡니다.
